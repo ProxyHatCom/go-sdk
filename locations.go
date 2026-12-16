@@ -12,11 +12,15 @@ type LocationsService struct {
 }
 
 // LocationParams are common query parameters for location endpoints.
+//
+// Limit must be 1..500 (the API rejects larger values with 422).
 type LocationParams struct {
 	Limit          *int
 	Offset         *int
 	Name           *string
+	Code           *string
 	ConnectionType *string
+	Availability   *string
 }
 
 func (p *LocationParams) values() url.Values {
@@ -33,13 +37,22 @@ func (p *LocationParams) values() url.Values {
 	if p.Name != nil {
 		v.Set("name", *p.Name)
 	}
+	if p.Code != nil {
+		v.Set("code", *p.Code)
+	}
 	if p.ConnectionType != nil {
 		v.Set("connection_type", *p.ConnectionType)
+	}
+	if p.Availability != nil {
+		v.Set("availability", *p.Availability)
 	}
 	return v
 }
 
 // Countries returns the list of available countries.
+// The server returns at most Limit rows (default 100) plus a leading "Random"
+// row on the first page. Increase Offset by Limit until fewer than Limit
+// rows come back, excluding "Random" from the count.
 func (s *LocationsService) Countries(ctx context.Context, params *LocationParams) ([]Country, error) {
 	var result []Country
 	err := s.client.doRequestWithParams(ctx, "GET", "locations/countries", params.values(), &result)
@@ -64,6 +77,9 @@ func (p *RegionParams) values() url.Values {
 }
 
 // Regions returns the list of available regions.
+// The server returns at most Limit rows (default 100) plus a leading "Random"
+// row on the first page. Increase Offset by Limit until fewer than Limit
+// rows come back, excluding "Random" from the count.
 func (s *LocationsService) Regions(ctx context.Context, params *RegionParams) ([]Region, error) {
 	if params == nil {
 		params = &RegionParams{}
@@ -91,6 +107,9 @@ func (p *CityParams) values() url.Values {
 }
 
 // Cities returns the list of available cities.
+// The server returns at most Limit rows (default 100) plus a leading "Random"
+// row on the first page. Increase Offset by Limit until fewer than Limit
+// rows come back, excluding "Random" from the count.
 func (s *LocationsService) Cities(ctx context.Context, params *CityParams) ([]City, error) {
 	if params == nil {
 		params = &CityParams{}
@@ -104,6 +123,9 @@ func (s *LocationsService) Cities(ctx context.Context, params *CityParams) ([]Ci
 }
 
 // ISPs returns the list of available ISPs.
+// The server returns at most Limit rows (default 100) plus a leading "Random"
+// row on the first page. Increase Offset by Limit until fewer than Limit
+// rows come back, excluding "Random" from the count.
 func (s *LocationsService) ISPs(ctx context.Context, params *RegionParams) ([]ISP, error) {
 	if params == nil {
 		params = &RegionParams{}
@@ -135,6 +157,9 @@ func (p *ZipcodeParams) values() url.Values {
 }
 
 // Zipcodes returns the list of available zipcodes.
+// The server returns at most Limit rows (default 100) plus a leading "Random"
+// row on the first page. Increase Offset by Limit until fewer than Limit
+// rows come back, excluding "Random" from the count.
 func (s *LocationsService) Zipcodes(ctx context.Context, params *ZipcodeParams) ([]Zipcode, error) {
 	if params == nil {
 		params = &ZipcodeParams{}
