@@ -21,7 +21,8 @@ func (s *ToolsService) IPInfo(ctx context.Context, ip string) (map[string]any, e
 }
 
 // ProxyCheck tests proxies given as newline-separated "host:port:user:pass"
-// lines. turnstileToken is only needed for anonymous callers and may be nil.
+// lines. The endpoint is public; when the server has Turnstile enabled it
+// requires turnstileToken for every caller, including API-key requests.
 // The result items are returned as generic maps under "results".
 func (s *ToolsService) ProxyCheck(ctx context.Context, proxies string, turnstileToken *string) (map[string]any, error) {
 	body := map[string]any{"proxies": proxies}

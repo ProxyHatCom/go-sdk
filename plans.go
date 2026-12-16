@@ -33,7 +33,7 @@ func (s *PlansService) ListSubscriptions(ctx context.Context) ([]SubscriptionPla
 // GetRegular returns a regular plan by name.
 func (s *PlansService) GetRegular(ctx context.Context, name string) (*RegularPlan, error) {
 	var result RegularPlan
-	err := s.client.doRequest(ctx, "GET", "plans/regular/"+name, nil, &result)
+	err := s.client.doRequest(ctx, "GET", "plans/regular/"+url.PathEscape(name), nil, &result)
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +43,7 @@ func (s *PlansService) GetRegular(ctx context.Context, name string) (*RegularPla
 // GetSubscription returns a subscription plan by name.
 func (s *PlansService) GetSubscription(ctx context.Context, name string) (*SubscriptionPlan, error) {
 	var result SubscriptionPlan
-	err := s.client.doRequest(ctx, "GET", "plans/subscription/"+name, nil, &result)
+	err := s.client.doRequest(ctx, "GET", "plans/subscription/"+url.PathEscape(name), nil, &result)
 	if err != nil {
 		return nil, err
 	}

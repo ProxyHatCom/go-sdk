@@ -162,3 +162,61 @@ func TestProxyDescriptorCreate(t *testing.T) {
 		t.Fatalf("%v", b)
 	}
 }
+
+func TestPlanNamesEscaped(t *testing.T) {
+	for _, kind := range []string{"regular", "subscription"} {
+		want := "/plans/" + kind + "/a%2Fb%3Fx=1"
+		c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.RequestURI != want {
+				t.Errorf("got %q, want %q", r.RequestURI, want)
+			}
+			w.Write([]byte(`{"payload":{}}`))
+		})
+		var err error
+		if kind == "regular" {
+			_, err = c.Plans.GetRegular(context.Background(), "a/b?x=1")
+		} else {
+			_, err = c.Plans.GetSubscription(context.Background(), "a/b?x=1")
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestResellerOrderNilParams(t *testing.T) {
+	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Idempotency-Key") == "" {
+			t.Error("missing idempotency key")
+		}
+		w.Write([]byte(`{"success":true,"payload":{"id":"o1"}}`))
+	})
+	o, err := c.Reseller.Orders.Create(context.Background(), nil)
+	if err != nil || o.ID != "o1" || o.Replayed {
+		t.Fatalf("order=%+v err=%v", o, err)
+	}
+}
+
+func TestResellerOrderDefaultQuantity(t *testing.T) {
+	for _, params := range []any{ResellerQuoteParams{PlanID: "p"}, CreateResellerOrderParams{PlanID: "p"}} {
+		body, err := json.Marshal(params)
+		if err != nil || string(body) != `{"plan_id":"p"}` {
+			t.Errorf("%T: body=%s err=%v", params, body, err)
+		}
+	}
+}
+
+func TestResellerOrderReplay(t *testing.T) {
+	ctx := context.Background()
+	c := fixtureClient(t, `{"success":true,"description":"Reseller order (replayed)","payload":{"id":"original"}}`)
+	o, err := c.Reseller.Orders.Create(ctx, &CreateResellerOrderParams{IdempotencyKey: "purchase"})
+	if err != nil || !o.Replayed || o.ID != "original" {
+		t.Fatalf("order=%+v err=%v", o, err)
+	}
+
+	c = fixtureClient(t, `{"success":true,"description":"Reseller renewal (RePlAyEd)","payload":{"id":"renewal"}}`)
+	o, err = c.Reseller.Proxies.Renew(ctx, "proxy", &RenewResellerProxyParams{IdempotencyKey: "renew"})
+	if err != nil || !o.Replayed || o.ID != "renewal" {
+		t.Fatalf("renewal=%+v err=%v", o, err)
+	}
+}

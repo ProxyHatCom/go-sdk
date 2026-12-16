@@ -47,7 +47,7 @@ func TestConnectionSticky(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != "bob-country-de-sid-abc12345-ttl-1h1m1s" {
+	if got != "bob-country-de-sid-abc12345-ttl-1h1m" {
 		t.Fatalf("got %s", got)
 	}
 	got, _ = ConnectionUsername(ConnectionOptions{Username: "bob", Session: SessionSticky})
@@ -91,5 +91,13 @@ func TestConnectionErrors(t *testing.T) {
 	}
 	if _, err := ConnectionURL(ConnectionOptions{Username: "a", Protocol: "ftp"}); err == nil {
 		t.Fatal("bad protocol must fail")
+	}
+}
+
+func TestHumanizeTTL(t *testing.T) {
+	for seconds, want := range map[int]string{3601: "1h", 3660: "1h1m", 90: "1m30s"} {
+		if got := humanizeTTL(seconds); got != want {
+			t.Errorf("humanizeTTL(%d) = %q, want %q", seconds, got, want)
+		}
 	}
 }

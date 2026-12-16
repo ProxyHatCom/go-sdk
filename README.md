@@ -121,6 +121,9 @@ g, _ := client.SubUserGroups.Create(ctx, proxyhat.CreateSubUserGroupParams{Name:
 _, _ = client.SubUsers.BulkMoveToGroup(ctx, []string{id}, &g.ID)
 
 // Locations
+// The server returns at most Limit rows (default 100) plus a leading "Random"
+// row on the first page. Increase Offset by Limit until fewer than Limit
+// rows come back, excluding "Random" from the count.
 countries, _ := client.Locations.Countries(ctx, &proxyhat.LocationParams{Limit: proxyhat.Int(100)})
 
 // Analytics (POST; period is an integer enum)

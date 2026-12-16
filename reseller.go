@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"strconv"
+	"strings"
 )
 
 // ResellerService is the reseller (wholesale ISP proxy) API. It needs a
@@ -291,12 +292,14 @@ type ResellerOrder struct {
 	QueuedAt        *string         `json:"queued_at"`
 	FulfilledAt     *string         `json:"fulfilled_at"`
 	RefundedAt      *string         `json:"refunded_at"`
+	// Replayed reports whether Create or Renew returned the original order for a repeated key.
+	Replayed bool `json:"-"`
 }
 
 // ResellerQuoteParams are the parameters of Orders.Quote.
 type ResellerQuoteParams struct {
 	PlanID   string `json:"plan_id"`
-	Quantity int    `json:"quantity"`
+	Quantity int    `json:"quantity,omitempty"`
 }
 
 // Quote prices an order without buying.
@@ -309,15 +312,14 @@ func (s *ResellerOrdersService) Quote(ctx context.Context, p *ResellerQuoteParam
 }
 
 // CreateResellerOrderParams are the parameters of Orders.Create.
+// Use a new params struct (or clear IdempotencyKey) for each new purchase;
+// the SDK writes the generated key back so a retry of the same call is safe.
 type CreateResellerOrderParams struct {
-	PlanID      string  `json:"plan_id"`
-	Quantity    int     `json:"quantity"`
-	ExternalRef *string `json:"external_ref,omitempty"`
-	AutoRenew   *bool   `json:"auto_renew,omitempty"`
-	// IdempotencyKey protects against double purchase; the API requires it.
-	// A random key is generated when empty. To make your own retries safe,
-	// set it yourself and reuse it.
-	IdempotencyKey string `json:"-"`
+	PlanID         string  `json:"plan_id"`
+	Quantity       int     `json:"quantity,omitempty"`
+	ExternalRef    *string `json:"external_ref,omitempty"`
+	AutoRenew      *bool   `json:"auto_renew,omitempty"`
+	IdempotencyKey string  `json:"-"`
 }
 
 // Create buys proxies. The SDK never retries this POST on 5xx. A generated
@@ -327,20 +329,24 @@ type CreateResellerOrderParams struct {
 // insufficient_balance, out_of_stock, isp_discontinued,
 // ISP_PURCHASE_BLOCKED or idempotency_conflict.
 func (s *ResellerOrdersService) Create(ctx context.Context, p *CreateResellerOrderParams) (*ResellerOrder, error) {
+	if p == nil {
+		p = &CreateResellerOrderParams{}
+	}
 	if p.IdempotencyKey == "" {
 		p.IdempotencyKey = randomSessionID() + randomSessionID()
 	}
-	key := p.IdempotencyKey
-	var env struct {
-		Payload ResellerOrder `json:"payload"`
-	}
-	err := s.client.doEnvelope(ctx, request{
+	return s.client.doResellerOrder(ctx, request{
 		method: "POST", path: "reseller/orders", body: p,
-		headers: map[string]string{"Idempotency-Key": key},
-	}, &env)
-	if err != nil {
+		headers: map[string]string{"Idempotency-Key": p.IdempotencyKey},
+	})
+}
+
+func (c *Client) doResellerOrder(ctx context.Context, r request) (*ResellerOrder, error) {
+	var env Envelope[ResellerOrder]
+	if err := c.doEnvelope(ctx, r, &env); err != nil {
 		return nil, err
 	}
+	env.Payload.Replayed = strings.HasSuffix(strings.ToLower(env.Description), "(replayed)")
 	return &env.Payload, nil
 }
 
@@ -443,10 +449,9 @@ func (s *ResellerProxiesService) Update(ctx context.Context, id string, p *Updat
 }
 
 // RenewResellerProxyParams are the parameters of Proxies.Renew.
+// Use a new params struct (or clear IdempotencyKey) for each new purchase;
+// the SDK writes the generated key back so a retry of the same call is safe.
 type RenewResellerProxyParams struct {
-	// IdempotencyKey is required by the API; a random one is generated and
-	// written back here when empty. After a network error call Renew again
-	// with the same params so the renewal is not charged twice.
 	IdempotencyKey string
 }
 
@@ -459,17 +464,10 @@ func (s *ResellerProxiesService) Renew(ctx context.Context, id string, p *RenewR
 	if p.IdempotencyKey == "" {
 		p.IdempotencyKey = randomSessionID() + randomSessionID()
 	}
-	var env struct {
-		Payload ResellerOrder `json:"payload"`
-	}
-	err := s.client.doEnvelope(ctx, request{
+	return s.client.doResellerOrder(ctx, request{
 		method: "POST", path: "reseller/proxies/" + url.PathEscape(id) + "/renew",
 		headers: map[string]string{"Idempotency-Key": p.IdempotencyKey},
-	}, &env)
-	if err != nil {
-		return nil, err
-	}
-	return &env.Payload, nil
+	})
 }
 
 // Test checks the proxy; an expired one fails with Code proxy_expired.

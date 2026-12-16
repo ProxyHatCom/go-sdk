@@ -22,7 +22,7 @@ Not covered on purpose: webhooks, CRM, bot, ops, blog, discord, bug reports, par
 - **Sub-user writes** send the uuid in the path and as `uuid` in the body. `Delete`/`BulkDelete` may need `twofa_code` (403 with `Requires2FA`).
 - **No show route** for sub-user groups and proxy presets: `Get` lists and filters client-side.
 - **Analytics are POST**; `period` is an integer (1=24h, 2=7d, 3=30d, 4=90d).
-- ISP sales are discontinued for most accounts; ISP purchase errors carry `Code` `ISP_DISCONTINUED`.
+- ISP sales are discontinued for most accounts. Only `POST /payments` returns top-level `code` `ISP_DISCONTINUED`. Reseller endpoints return `isp_discontinued` under `errors.plan` or `errors.proxy`. `ErrorCode` surfaces both forms.
 
 ## Checks
 
