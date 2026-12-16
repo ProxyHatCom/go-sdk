@@ -62,7 +62,7 @@ Every traffic field (`TrafficLimit`, `UsedTraffic`, analytics) is an integer num
 
 All API errors are `*proxyhat.Error` (rate limits are `*proxyhat.RateLimitError`) with `StatusCode`, `Message`, `Errors`, and:
 
-- `Code`: the machine-readable business code on `POST /payments` and reseller errors (for example `ISP_DISCONTINUED`, `insufficient_balance`);
+- `Code`: the machine-readable business code when available (for example `ISP_DISCONTINUED`, `insufficient_balance`, `connection_expired`, `idempotency_conflict`);
 - `Requires2FA`: true on a 403 that asks for a two-factor code; repeat the call with `TwofaCode` set.
 
 ```go
@@ -78,7 +78,7 @@ case proxyhat.IsRateLimitError(err):
 }
 ```
 
-Helpers: `IsAuthenticationError`, `IsPermissionError`, `IsNotFoundError`, `IsValidationError`, `IsRateLimitError`, `IsTwoFactorRequired`, `ErrorCode`.
+Helpers: `IsAuthenticationError`, `IsPermissionError`, `IsNotFoundError`, `IsGoneError`, `IsValidationError`, `IsRateLimitError`, `IsTwoFactorRequired`, `ErrorCode`.
 
 ## Retries
 
@@ -106,6 +106,34 @@ u, err := proxyhat.ConnectionURL(proxyhat.ConnectionOptions{
 ```
 
 A **city needs a region**: `ConnectionURL` returns `ErrCityWithoutRegion` otherwise. Leaving `Filter` empty adds no filter token, which means no quality filtering. The server-side `ProxyDescriptors.Create` defaults to `filter-medium`, so set `FilterMedium` here if you want the same pool.
+
+## Saved connections and proxy tests
+
+`ProxyDescriptors.Create` returns a `ConnectionID` and `ConnectionExpiresAt`. Reuse the ID for 30 days after its last use to rebuild a descriptor or test the target. A fresh test uses the sub-user's traffic.
+
+```go
+d, err := client.ProxyDescriptors.Create(ctx, &proxyhat.CreateProxyDescriptorParams{
+	SubUserUUID: id, Protocol: proxyhat.ProtocolHTTP,
+})
+if err != nil {
+	log.Fatal(err)
+}
+
+op, err := client.ProxyTests.Create(ctx, &proxyhat.CreateProxyTestParams{
+	CreateProxyDescriptorParams: proxyhat.CreateProxyDescriptorParams{ConnectionID: d.ConnectionID},
+	Mode: "summary",
+})
+if err != nil {
+	log.Fatal(err)
+}
+if op.Error != nil {
+	log.Print(op.Error.Message)
+} else if op.Observed != nil {
+	fmt.Println(op.Observed.IP)
+}
+```
+
+You can also pass the original descriptor parameters directly in `CreateProxyDescriptorParams`. Summary mode can reuse a successful test from the last 10 minutes. For manual retries, reuse the same optional `IdempotencyKey` and request body. Read the result for 90 days with `client.ProxyTests.Get(ctx, op.OperationID)`.
 
 ## Resources
 
@@ -200,6 +228,8 @@ whk, _ := client.Reseller.Webhook.Get(ctx)
 | `client.Analytics` | Traffic, TrafficTotal, Requests, RequestsTotal, DomainBreakdown |
 | `client.ProxyPresets` | List, Create, Get, Update, Delete |
 | `client.ProxyDescriptors` | Create |
+| `client.Connections` | List, Get, Revoke |
+| `client.ProxyTests` | Create, Get |
 | `client.Profile` | GetPreferences, UpdatePreferences, ListAPIKeys, CreateAPIKey, DeleteAPIKey, RegenerateAPIKey |
 | `client.Coupons` | Validate, Apply, Redeem |
 | `client.Plans` | ListRegular, ListSubscriptions, GetRegular, GetSubscription, GetISP, PricingRegular, PricingSubscriptions |

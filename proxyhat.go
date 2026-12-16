@@ -45,6 +45,8 @@ type Client struct {
 	Analytics        *AnalyticsService
 	ProxyPresets     *ProxyPresetsService
 	ProxyDescriptors *ProxyDescriptorsService
+	Connections      *ConnectionsService
+	ProxyTests       *ProxyTestsService
 	Profile          *ProfileService
 	Coupons          *CouponsService
 	Plans            *PlansService
@@ -81,6 +83,8 @@ func NewClient(apiKey string, opts ...Option) *Client {
 	c.Analytics = &AnalyticsService{client: c}
 	c.ProxyPresets = &ProxyPresetsService{client: c}
 	c.ProxyDescriptors = &ProxyDescriptorsService{client: c}
+	c.Connections = &ConnectionsService{client: c}
+	c.ProxyTests = &ProxyTestsService{client: c}
 	c.Profile = &ProfileService{client: c}
 	c.Coupons = &CouponsService{client: c}
 	c.Plans = &PlansService{client: c}
