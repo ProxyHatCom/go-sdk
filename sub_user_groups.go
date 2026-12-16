@@ -37,14 +37,19 @@ func (s *SubUserGroupsService) Create(ctx context.Context, params CreateSubUserG
 	return &result, nil
 }
 
-// Get returns a sub-user group by ID.
+// Get returns a sub-user group by ID. The API has no show route, so this lists
+// and filters client-side; it returns a 404 *Error when the ID is unknown.
 func (s *SubUserGroupsService) Get(ctx context.Context, id string) (*SubUserGroup, error) {
-	var result SubUserGroup
-	err := s.client.doRequest(ctx, "GET", "sub-user-groups/"+id, nil, &result)
+	items, err := s.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return &result, nil
+	for i := range items {
+		if items[i].ID == id {
+			return &items[i], nil
+		}
+	}
+	return nil, &Error{Message: "sub-user group not found", StatusCode: 404}
 }
 
 // Update modifies a sub-user group.

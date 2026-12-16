@@ -2,6 +2,7 @@ package proxyhat
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 )
@@ -11,12 +12,39 @@ type PaymentsService struct {
 	client *Client
 }
 
+// Payment gates accepted by POST /payments.
+const (
+	GateCard         = "card"
+	GatePayhot       = "payhot"
+	GateCrypto       = "crypto"
+	GateCryptoSetype = "crypto_setype"
+	GateSBP          = "sbp"
+)
+
+// Payment product types.
+const (
+	PaymentTypeRegular      = "regular"
+	PaymentTypeSubscription = "subscription"
+	PaymentTypeISP          = "isp"
+)
+
+// CreatePaymentParams are the fields of POST /payments.
 type CreatePaymentParams struct {
-	Type               string  `json:"type"`
-	PlanID             string  `json:"plan_id"`
-	Gate               string  `json:"gate"`
-	CryptocurrencyCode string  `json:"cryptocurrency_code"`
+	// Type is "regular", "subscription" or "isp".
+	Type string `json:"type"`
+	// PlanID is the plan id (see Plans.ListRegular / ListSubscriptions).
+	PlanID string `json:"plan_id"`
+	// Gate is one of the Gate* constants. There is no default: pick one
+	// (see Payments.Geo for the methods open to the caller).
+	Gate string `json:"gate"`
+	// CryptocurrencyCode is required only for Gate == GateCrypto
+	// (a code from Payments.Cryptocurrencies).
+	CryptocurrencyCode string  `json:"cryptocurrency_code,omitempty"`
 	CouponCode         *string `json:"coupon_code,omitempty"`
+	Quantity           *int    `json:"quantity,omitempty"`
+	AutoRenew          *bool   `json:"auto_renew,omitempty"`
+	UseCredit          *bool   `json:"use_credit,omitempty"`
+	RenewProxyID       *string `json:"renew_proxy_id,omitempty"`
 }
 
 // List returns all payments.
@@ -29,13 +57,17 @@ func (s *PaymentsService) List(ctx context.Context) ([]Payment, error) {
 	return result, nil
 }
 
-// Create creates a new payment.
+// Create creates a new payment. POST is never retried on a server error, so
+// a failed call can be repeated by you only after checking Payments.List.
+//
+// Business refusals come back as *Error with Code set (for example
+// ISP_DISCONTINUED, SBP_REGION_BLOCKED); use ErrorCode(err).
 func (s *PaymentsService) Create(ctx context.Context, params CreatePaymentParams) (*PaymentCreateResponse, error) {
-	if params.Gate == "" {
-		params.Gate = "crypto"
+	if params.Gate == GateCrypto && params.CryptocurrencyCode == "" {
+		return nil, errors.New("proxyhat: CryptocurrencyCode is required when Gate is \"crypto\"")
 	}
 	var result PaymentCreateResponse
-	err := s.client.doRequest(ctx, "POST", "payments", params, &result)
+	err := s.client.doRequestWhole(ctx, "POST", "payments", params, &result)
 	if err != nil {
 		return nil, err
 	}
@@ -52,9 +84,9 @@ func (s *PaymentsService) Get(ctx context.Context, id string) (*PaymentDetails, 
 	return &result, nil
 }
 
-// Check checks the status of a payment.
-func (s *PaymentsService) Check(ctx context.Context, id string) (*PaymentDetails, error) {
-	var result PaymentDetails
+// Check returns the status of a payment and, once paid, the traffic granted.
+func (s *PaymentsService) Check(ctx context.Context, id string) (*PaymentStatus, error) {
+	var result PaymentStatus
 	err := s.client.doRequest(ctx, "GET", "payments/"+id+"/check", nil, &result)
 	if err != nil {
 		return nil, err
@@ -80,4 +112,14 @@ func (s *PaymentsService) Cryptocurrencies(ctx context.Context) ([]Cryptocurrenc
 		return nil, err
 	}
 	return result, nil
+}
+
+// Geo returns the payment methods, discounts and caps for the caller's country.
+func (s *PaymentsService) Geo(ctx context.Context) (*PaymentGeo, error) {
+	var result PaymentGeo
+	err := s.client.doRequestWhole(ctx, "GET", "payments/geo", nil, &result)
+	if err != nil {
+		return nil, err
+	}
+	return &result, nil
 }

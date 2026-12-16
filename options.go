@@ -28,3 +28,14 @@ func WithTimeout(d time.Duration) Option {
 		c.timeout = d
 	}
 }
+
+// WithMaxRetries sets how many times a failed request may be retried
+// (default 2, 0 disables retries). See the README for the retry rules.
+func WithMaxRetries(n int) Option {
+	return func(c *Client) {
+		if n < 0 {
+			n = 0
+		}
+		c.maxRetries = n
+	}
+}

@@ -18,11 +18,11 @@ type TrafficInfo struct {
 	Subscription          *string `json:"subscription"`
 	SubscriptionStartsAt  *string `json:"subscription_starts_at"`
 	SubscriptionExpiresAt *string `json:"subscription_expires_at"`
-	RegularBytes          int     `json:"regular_bytes"`
+	RegularBytes          int64   `json:"regular_bytes"`
 	RegularHuman          string  `json:"regular_human"`
-	SubscriptionBytes     int     `json:"subscription_bytes"`
+	SubscriptionBytes     int64   `json:"subscription_bytes"`
 	SubscriptionHuman     string  `json:"subscription_human"`
-	TotalBytes            int     `json:"total_bytes"`
+	TotalBytes            int64   `json:"total_bytes"`
 	TotalHuman            string  `json:"total_human"`
 }
 
@@ -33,35 +33,22 @@ type User struct {
 	Traffic TrafficInfo `json:"traffic"`
 }
 
-type SupportedProvider struct {
-	Name string `json:"name"`
-	Slug string `json:"slug"`
-}
-
-type SocialAccount struct {
-	Provider    string  `json:"provider"`
-	Email       *string `json:"email"`
-	ConnectedAt *string `json:"connected_at"`
-}
-
 // Sub-user types
 
+// SubUser is a proxy sub-user. All traffic fields are BYTES (1 GB = 10^9).
 type SubUser struct {
 	UUID             string  `json:"uuid"`
 	ProxyUsername    string  `json:"proxy_username"`
 	IsDefaultUser    bool    `json:"is_default_user"`
 	IsTrafficLimited bool    `json:"is_traffic_limited"`
-	UsedTraffic      int     `json:"used_traffic"`
-	TrafficLimit     int     `json:"traffic_limit"`
+	UsedTraffic      int64   `json:"used_traffic"`
+	TrafficLimit     int64   `json:"traffic_limit"`
+	StatsUsedTraffic int64   `json:"stats_used_traffic"`
 	LifecycleStatus  string  `json:"lifecycle_status"`
 	Name             *string `json:"name"`
 	Notes            *string `json:"notes"`
 	SubUserGroupID   *string `json:"sub_user_group_id"`
 	CreatedAt        string  `json:"created_at"`
-}
-
-type ResetUsageResponse struct {
-	Reset int `json:"reset"`
 }
 
 type BulkDeleteResponse struct {
@@ -128,19 +115,23 @@ type Zipcode struct {
 
 // Analytics types
 
+// TimeSeriesResponse is a series of values per label. For traffic the values
+// are bytes, for requests they are counts.
 type TimeSeriesResponse struct {
 	Labels []string `json:"labels"`
-	Data   []int    `json:"data"`
+	Data   []int64  `json:"data"`
 }
 
+// TotalResponse holds the total for the period and for the previous one.
 type TotalResponse struct {
-	Total int `json:"total"`
+	Total    int64 `json:"total"`
+	Previous int64 `json:"previous"`
 }
 
 type DomainBreakdownItem struct {
 	Domain    string `json:"domain"`
-	Bandwidth int    `json:"bandwidth"`
-	Requests  int    `json:"requests"`
+	Bandwidth int64  `json:"bandwidth"`
+	Requests  int64  `json:"requests"`
 }
 
 type DomainBreakdownResponse struct {
@@ -149,37 +140,23 @@ type DomainBreakdownResponse struct {
 
 // Profile types
 
+// Preferences is the flat response of GET/PUT /profile/preferences.
 type Preferences struct {
-	Data map[string]any `json:"data"`
+	Message            string           `json:"message,omitempty"`
+	Preferences        map[string]any   `json:"preferences"`
+	SupportedLanguages []map[string]any `json:"supported_languages,omitempty"`
+	CommonTimezones    []map[string]any `json:"common_timezones,omitempty"`
 }
 
+// APIKey is an API token. PlainTextToken is returned only on create/regenerate.
 type APIKey struct {
-	ID             string  `json:"id"`
-	Name           *string `json:"name"`
-	PlainTextToken *string `json:"plain_text_token"`
-	CreatedAt      *string `json:"created_at"`
-}
-
-// Two-factor types
-
-type TwoFactorStatus struct {
-	Enabled bool `json:"enabled"`
-}
-
-type TwoFactorEnableResponse struct {
-	QR            string   `json:"qr"`
-	Secret        string   `json:"secret"`
-	RecoveryCodes []string `json:"recovery_codes"`
-}
-
-type RecoveryCodes struct {
-	Codes []string `json:"codes"`
-}
-
-// Email types
-
-type EmailChangeResponse struct {
-	Message string `json:"message"`
+	ID             int64    `json:"id"`
+	Name           *string  `json:"name"`
+	PlainTextToken *string  `json:"plain_text_token"`
+	CreatedAt      *string  `json:"created_at"`
+	LastUsedAt     *string  `json:"last_used_at"`
+	ExpiresAt      *string  `json:"expires_at"`
+	Abilities      []string `json:"abilities"`
 }
 
 // Coupon types
@@ -196,77 +173,4 @@ type Coupon struct {
 type CouponResponse struct {
 	Success bool    `json:"success"`
 	Coupon  *Coupon `json:"coupon"`
-}
-
-// Plan types
-
-type RegularPlan struct {
-	ID         string  `json:"id"`
-	Name       string  `json:"name"`
-	GB         int     `json:"gb"`
-	PricePerGB float64 `json:"price_per_gb"`
-	PriceTotal float64 `json:"price_total"`
-	Currency   string  `json:"currency"`
-}
-
-type SubscriptionPlan struct {
-	ID              string  `json:"id"`
-	Name            string  `json:"name"`
-	GB              int     `json:"gb"`
-	PricePerGB      float64 `json:"price_per_gb"`
-	PriceTotal      float64 `json:"price_total"`
-	Period          string  `json:"period"`
-	RolloverEnabled bool    `json:"rollover_enabled"`
-}
-
-// Payment types
-
-type PaymentCreateResponse struct {
-	Success   bool   `json:"success"`
-	PaymentID string `json:"payment_id"`
-}
-
-type CryptoInfo struct {
-	Code     string  `json:"code"`
-	Currency string  `json:"currency"`
-	Network  string  `json:"network"`
-	Icon     *string `json:"icon"`
-	Label    *string `json:"label"`
-}
-
-type PaymentDetails struct {
-	PayAddress  string     `json:"pay_address"`
-	CryptoAmount float64   `json:"crypto_amount"`
-	AmountUSD   float64    `json:"amount_usd"`
-	Crypto      CryptoInfo `json:"crypto"`
-	Status      string     `json:"status"`
-	TxHash      *string    `json:"tx_hash"`
-	ExpiresAt   *string    `json:"expires_at"`
-	CompletedAt *string    `json:"completed_at"`
-}
-
-type Payment struct {
-	ID        string   `json:"id"`
-	Type      string   `json:"type"`
-	Status    string   `json:"status"`
-	Amount    *float64 `json:"amount"`
-	Currency  *string  `json:"currency"`
-	CreatedAt *string  `json:"created_at"`
-}
-
-type Cryptocurrency struct {
-	Code     string  `json:"code"`
-	Currency string  `json:"currency"`
-	Network  string  `json:"network"`
-	Icon     *string `json:"icon"`
-	Label    *string `json:"label"`
-}
-
-// Proxy preset types
-
-type ProxyPreset struct {
-	ID        string         `json:"id"`
-	Name      string         `json:"name"`
-	Data      map[string]any `json:"data"`
-	CreatedAt *string        `json:"created_at"`
 }
