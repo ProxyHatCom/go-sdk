@@ -184,3 +184,21 @@ func TestResellerErrorCode(t *testing.T) {
 		}
 	}
 }
+
+func TestOneTimeCodeNeverRetried(t *testing.T) {
+	for _, status := range []int{429, 502} {
+		var n int32
+		c, sleeps := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+			atomic.AddInt32(&n, 1)
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(status)
+			w.Write([]byte(`{"message":"try later"}`))
+		})
+		if err := c.SubUsers.Delete(context.Background(), "u1", String("123456")); err == nil {
+			t.Fatalf("status %d: expected an error", status)
+		}
+		if n != 1 || len(*sleeps) != 0 {
+			t.Fatalf("status %d: a twofa_code request was replayed: attempts=%d sleeps=%v", status, n, *sleeps)
+		}
+	}
+}
