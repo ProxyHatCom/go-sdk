@@ -1,6 +1,9 @@
 package proxyhat
 
-import "context"
+import (
+	"context"
+	"net/url"
+)
 
 // ProfileService handles profile endpoints.
 type ProfileService struct {
@@ -37,11 +40,19 @@ func (s *ProfileService) ListAPIKeys(ctx context.Context) ([]APIKey, error) {
 	return result, nil
 }
 
-// CreateAPIKey creates a new API key.
-func (s *ProfileService) CreateAPIKey(ctx context.Context, name *string) (*APIKey, error) {
+// CreateAPIKey creates a new API key. abilities limits what the key may do
+// (for example "sub-users:read"); with none the key gets "*" (full access).
+func (s *ProfileService) CreateAPIKey(ctx context.Context, name *string, abilities ...string) (*APIKey, error) {
 	var body any
+	m := map[string]any{}
 	if name != nil {
-		body = map[string]string{"name": *name}
+		m["name"] = *name
+	}
+	if len(abilities) > 0 {
+		m["abilities"] = abilities
+	}
+	if len(m) > 0 {
+		body = m
 	}
 	var result APIKey
 	err := s.client.doRequest(ctx, "POST", "profile/api-keys", body, &result)
@@ -53,13 +64,13 @@ func (s *ProfileService) CreateAPIKey(ctx context.Context, name *string) (*APIKe
 
 // DeleteAPIKey deletes an API key by ID.
 func (s *ProfileService) DeleteAPIKey(ctx context.Context, id string) error {
-	return s.client.doRequest(ctx, "DELETE", "profile/api-keys/"+id, nil, nil)
+	return s.client.doRequest(ctx, "DELETE", "profile/api-keys/"+url.PathEscape(id), nil, nil)
 }
 
 // RegenerateAPIKey regenerates an API key.
 func (s *ProfileService) RegenerateAPIKey(ctx context.Context, id string) (*APIKey, error) {
 	var result APIKey
-	err := s.client.doRequest(ctx, "POST", "profile/api-keys/"+id+"/regenerate", nil, &result)
+	err := s.client.doRequest(ctx, "POST", "profile/api-keys/"+url.PathEscape(id)+"/regenerate", nil, &result)
 	if err != nil {
 		return nil, err
 	}

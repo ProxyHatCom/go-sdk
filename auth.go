@@ -13,6 +13,8 @@ type RegisterParams struct {
 	Password             string  `json:"password"`
 	PasswordConfirmation string  `json:"password_confirmation"`
 	ReferralCode         *string `json:"referral_code,omitempty"`
+	TermsAccepted        *bool   `json:"terms_accepted,omitempty"`
+	CfTurnstileToken     *string `json:"cf_turnstile_token,omitempty"`
 	UTMSource            *string `json:"utm_source,omitempty"`
 	UTMMedium            *string `json:"utm_medium,omitempty"`
 	UTMCampaign          *string `json:"utm_campaign,omitempty"`
@@ -57,39 +59,4 @@ func (s *AuthService) User(ctx context.Context) (*User, error) {
 // Logout invalidates the current session.
 func (s *AuthService) Logout(ctx context.Context) error {
 	return s.client.doRequest(ctx, "POST", "auth/logout", nil, nil)
-}
-
-// SupportedProviders returns the list of supported OAuth providers.
-func (s *AuthService) SupportedProviders(ctx context.Context) ([]SupportedProvider, error) {
-	var result []SupportedProvider
-	err := s.client.doRequest(ctx, "GET", "auth/supported-providers", nil, &result)
-	if err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
-// SocialAccounts returns the user's connected social accounts.
-func (s *AuthService) SocialAccounts(ctx context.Context) ([]SocialAccount, error) {
-	var result []SocialAccount
-	err := s.client.doRequest(ctx, "GET", "auth/social-accounts", nil, &result)
-	if err != nil {
-		return nil, err
-	}
-	return result, nil
-}
-
-// DisconnectSocial removes a connected social account.
-func (s *AuthService) DisconnectSocial(ctx context.Context, provider string) error {
-	return s.client.doRequest(ctx, "DELETE", "auth/social-accounts/"+provider, nil, nil)
-}
-
-// OAuthRedirect returns the OAuth redirect URL for a provider.
-func (s *AuthService) OAuthRedirect(ctx context.Context, provider string) (any, error) {
-	var result any
-	err := s.client.doRequest(ctx, "GET", "auth/"+provider+"/redirect", nil, &result)
-	if err != nil {
-		return nil, err
-	}
-	return result, nil
 }

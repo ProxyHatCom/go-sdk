@@ -1,6 +1,9 @@
 package proxyhat
 
-import "context"
+import (
+	"context"
+	"net/url"
+)
 
 // SubUserGroupsService handles sub-user group endpoints.
 type SubUserGroupsService struct {
@@ -37,20 +40,25 @@ func (s *SubUserGroupsService) Create(ctx context.Context, params CreateSubUserG
 	return &result, nil
 }
 
-// Get returns a sub-user group by ID.
+// Get returns a sub-user group by ID. The API has no show route, so this lists
+// and filters client-side; it returns a 404 *Error when the ID is unknown.
 func (s *SubUserGroupsService) Get(ctx context.Context, id string) (*SubUserGroup, error) {
-	var result SubUserGroup
-	err := s.client.doRequest(ctx, "GET", "sub-user-groups/"+id, nil, &result)
+	items, err := s.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return &result, nil
+	for i := range items {
+		if items[i].ID == id {
+			return &items[i], nil
+		}
+	}
+	return nil, &Error{Message: "sub-user group not found", StatusCode: 404}
 }
 
 // Update modifies a sub-user group.
 func (s *SubUserGroupsService) Update(ctx context.Context, id string, params UpdateSubUserGroupParams) (*SubUserGroup, error) {
 	var result SubUserGroup
-	err := s.client.doRequest(ctx, "PUT", "sub-user-groups/"+id, params, &result)
+	err := s.client.doRequest(ctx, "PUT", "sub-user-groups/"+url.PathEscape(id), params, &result)
 	if err != nil {
 		return nil, err
 	}
@@ -59,5 +67,5 @@ func (s *SubUserGroupsService) Update(ctx context.Context, id string, params Upd
 
 // Delete removes a sub-user group.
 func (s *SubUserGroupsService) Delete(ctx context.Context, id string) error {
-	return s.client.doRequest(ctx, "DELETE", "sub-user-groups/"+id, nil, nil)
+	return s.client.doRequest(ctx, "DELETE", "sub-user-groups/"+url.PathEscape(id), nil, nil)
 }
