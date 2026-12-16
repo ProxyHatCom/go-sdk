@@ -5,7 +5,7 @@
 [![CI](https://github.com/ProxyHatCom/go-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/ProxyHatCom/go-sdk/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/ProxyHatCom/go-sdk/blob/main/LICENSE)
 
-The official Go client library for the [ProxyHat](https://proxyhat.com?utm_source=github&utm_medium=readme&utm_campaign=sdk-go) API.
+The official Go client library for the [ProxyHat](https://proxyhat.com?utm_source=github&utm_medium=readme&utm_campaign=sdk-go) API (`https://api.proxyhat.com/v1`).
 
 ## Installation
 
@@ -13,176 +13,192 @@ The official Go client library for the [ProxyHat](https://proxyhat.com?utm_sourc
 go get github.com/ProxyHatCom/go-sdk
 ```
 
-**Requirements:** Go 1.21+
+**Requirements:** Go 1.22+. No dependencies beyond the standard library.
 
-## Quick Start
+## Authentication
+
+Create an API key in the [dashboard](https://dashboard.proxyhat.com) and pass it to `NewClient`. It is sent as `Authorization: Bearer <key>`.
+
+There are two different credentials, do not mix them up:
+
+- the **API token** authenticates calls to `api.proxyhat.com` (this SDK);
+- the **proxy username and password** of a sub-user authenticate traffic through `gate.proxyhat.com`.
 
 ```go
-package main
-
-import (
-	"context"
-	"fmt"
-	"log"
-
-	proxyhat "github.com/ProxyHatCom/go-sdk"
-)
-
-func main() {
-	client := proxyhat.NewClient("your-api-key")
-
-	user, err := client.Auth.User(context.Background())
-	if err != nil {
-		log.Fatal(err)
-	}
-	fmt.Printf("Hello, %s!\n", user.Name)
-}
+client := proxyhat.NewClient(os.Getenv("PROXYHAT_API_KEY"))
 ```
 
-## Usage
+Options: `WithBaseURL`, `WithHTTPClient`, `WithTimeout`, `WithMaxRetries`.
 
-### Client Configuration
-
-```go
-// Default client
-client := proxyhat.NewClient("your-api-key")
-
-// With options
-client := proxyhat.NewClient("your-api-key",
-	proxyhat.WithBaseURL("https://custom-api.example.com/v1"),
-	proxyhat.WithTimeout(60 * time.Second),
-	proxyhat.WithHTTPClient(&http.Client{
-		Transport: customTransport,
-	}),
-)
-```
-
-### Authentication
+## Quick start
 
 ```go
-// Register a new account
-resp, err := client.Auth.Register(ctx, proxyhat.RegisterParams{
-	Name:                 "John Doe",
-	Email:                "john@example.com",
-	Password:             "secure-password",
-	PasswordConfirmation: "secure-password",
+ctx := context.Background()
+client := proxyhat.NewClient(os.Getenv("PROXYHAT_API_KEY"))
+
+su, err := client.SubUsers.Create(ctx, proxyhat.CreateSubUserParams{
+	ProxyPassword: "ChangeMe12345",              // 9-40 letters/digits
+	TrafficLimit:  proxyhat.Int64(proxyhat.GB(5)), // bytes
 })
-
-// Login
-login, err := client.Auth.Login(ctx, proxyhat.LoginParams{
-	Email:    "john@example.com",
-	Password: "secure-password",
-})
-
-// Get current user
-user, err := client.Auth.User(ctx)
-```
-
-### Sub-Users
-
-```go
-// List all sub-users
-users, err := client.SubUsers.List(ctx)
-
-// Create a sub-user
-user, err := client.SubUsers.Create(ctx, proxyhat.CreateSubUserParams{
-	ProxyPassword: "proxy-pass",
-	Name:          proxyhat.String("My Sub-User"),
-})
-
-// Update a sub-user
-updated, err := client.SubUsers.Update(ctx, "user-id", proxyhat.UpdateSubUserParams{
-	Name: proxyhat.String("New Name"),
-})
-
-// Bulk delete
-resp, err := client.SubUsers.BulkDelete(ctx, []string{"id-1", "id-2"})
-```
-
-### Locations
-
-```go
-// List countries with filters
-countries, err := client.Locations.Countries(ctx, &proxyhat.LocationParams{
-	Limit: proxyhat.Int(10),
-	Name:  proxyhat.String("United"),
-})
-
-// List cities
-cities, err := client.Locations.Cities(ctx, &proxyhat.CityParams{
-	RegionParams: proxyhat.RegionParams{
-		CountryCode: proxyhat.String("US"),
-	},
-})
-```
-
-### Analytics
-
-```go
-// Get traffic data
-traffic, err := client.Analytics.Traffic(ctx, &proxyhat.AnalyticsParams{
-	Period: "7d",
-})
-
-// Get total traffic
-total, err := client.Analytics.TrafficTotal(ctx, nil) // defaults to 24h
-```
-
-### Payments
-
-```go
-// Create a payment
-payment, err := client.Payments.Create(ctx, proxyhat.CreatePaymentParams{
-	Type:               "regular",
-	PlanID:             "plan-id",
-	CryptocurrencyCode: "BTC",
-})
-
-// Download invoice
-resp, err := client.Payments.Invoice(ctx, "payment-id", "pdf")
 if err != nil {
 	log.Fatal(err)
 }
-defer resp.Body.Close()
-// Write resp.Body to file...
+
+proxyURL, err := proxyhat.ConnectionURL(proxyhat.ConnectionOptions{
+	Username: su.ProxyUsername,
+	Password: "ChangeMe12345",
+	Country:  "us",
+})
+// http://<user>-country-us:<pass>@gate.proxyhat.com:8080
 ```
 
-### Error Handling
+## Units: traffic is in bytes
+
+Every traffic field (`TrafficLimit`, `UsedTraffic`, analytics) is an integer number of **bytes**, and 1 GB = 10^9 bytes. Use `proxyhat.GB(n)` to convert; fields are `int64`.
+
+`TrafficLimit` of **0 cuts the sub-user off** (no traffic), it does not mean "unlimited". Omit the field to leave it unchanged.
+
+## Errors
+
+All API errors are `*proxyhat.Error` (rate limits are `*proxyhat.RateLimitError`) with `StatusCode`, `Message`, `Errors`, and:
+
+- `Code`: the machine-readable business code on `POST /payments` and reseller errors (for example `ISP_DISCONTINUED`, `insufficient_balance`);
+- `Requires2FA`: true on a 403 that asks for a two-factor code; repeat the call with `TwofaCode` set.
 
 ```go
-user, err := client.Auth.User(ctx)
-if err != nil {
-	if proxyhat.IsAuthenticationError(err) {
-		log.Fatal("Invalid API key")
-	}
-	if proxyhat.IsRateLimitError(err) {
-		if rle, ok := proxyhat.AsRateLimitError(err); ok {
-			log.Printf("Rate limited. Retry after %d seconds", rle.RetryAfter)
-		}
-	}
-	if proxyhat.IsNotFoundError(err) {
-		log.Println("Resource not found")
-	}
-	log.Fatal(err)
+_, err := client.Payments.Create(ctx, params)
+switch {
+case proxyhat.IsTwoFactorRequired(err):
+	// ask for the code, retry with it
+case proxyhat.ErrorCode(err) == "ISP_DISCONTINUED":
+	// show a message
+case proxyhat.IsRateLimitError(err):
+	rle, _ := proxyhat.AsRateLimitError(err)
+	log.Printf("retry after %d s", rle.RetryAfter)
 }
 ```
 
-## Available Services
+Helpers: `IsAuthenticationError`, `IsPermissionError`, `IsNotFoundError`, `IsValidationError`, `IsRateLimitError`, `IsTwoFactorRequired`, `ErrorCode`.
 
-| Service | Description |
-|---------|-------------|
-| `client.Auth` | Authentication (register, login, logout, OAuth) |
-| `client.SubUsers` | Sub-user management (CRUD, bulk ops) |
-| `client.SubUserGroups` | Sub-user group management |
-| `client.Locations` | Proxy locations (countries, regions, cities, ISPs, zipcodes) |
-| `client.Analytics` | Traffic and request analytics |
-| `client.ProxyPresets` | Proxy preset management |
-| `client.Profile` | User preferences and API keys |
-| `client.TwoFactor` | Two-factor authentication |
-| `client.Email` | Email change management |
-| `client.Coupons` | Coupon validation and redemption |
-| `client.Plans` | Plan listing and pricing |
-| `client.Payments` | Payment processing and invoices |
+## Retries
+
+The default is 2 retries (`WithMaxRetries(n)`; 0 disables):
+
+- **429** is retried on any method, waiting for `Retry-After`;
+- **502/503/504 and connection errors** are retried only for GET, PUT and DELETE. A **POST is never retried on a 5xx**, because the request may have been processed (a duplicate payment or order). For `Reseller.Orders.Create` and `Reseller.Proxies.Renew` pass your own `IdempotencyKey` and re-send it yourself.
+
+The rate limit is 120 requests per minute.
+
+## Building a proxy URL
+
+`ConnectionURL` builds the gateway URL locally, with no API call. HTTP uses port 8080, SOCKS5 uses 1080 with the `socks5h://` scheme (DNS resolved by the gateway).
+
+```go
+u, err := proxyhat.ConnectionURL(proxyhat.ConnectionOptions{
+	Username: "user", Password: "pass",
+	Protocol: proxyhat.ProtocolSOCKS5,
+	Country:  "de", Region: "berlin", City: "berlin",
+	Session:  proxyhat.SessionSticky, TTLSeconds: 3600,
+	Filter:   proxyhat.FilterMedium,
+})
+```
+
+A **city needs a region**: `ConnectionURL` returns `ErrCityWithoutRegion` otherwise. Leaving `Filter` empty adds no filter token, which means no quality filtering. The server-side `ProxyDescriptors.Create` defaults to `filter-medium`, so set `FilterMedium` here if you want the same pool.
+
+## Resources
+
+One example per resource. Runnable scripts are in [examples/](examples).
+
+```go
+// Sub-users (traffic in bytes; PUT/DELETE send the uuid in path and body)
+users, _ := client.SubUsers.List(ctx)
+_, _ = client.SubUsers.Update(ctx, id, proxyhat.UpdateSubUserParams{TrafficLimit: proxyhat.Int64(proxyhat.GB(10))})
+_, _ = client.SubUsers.ResetUsage(ctx, []string{id})
+_ = client.SubUsers.Delete(ctx, id, nil)
+
+// Sub-user groups
+g, _ := client.SubUserGroups.Create(ctx, proxyhat.CreateSubUserGroupParams{Name: "team"})
+_, _ = client.SubUsers.BulkMoveToGroup(ctx, []string{id}, &g.ID)
+
+// Locations
+countries, _ := client.Locations.Countries(ctx, &proxyhat.LocationParams{Limit: proxyhat.Int(100)})
+
+// Analytics (POST; period is an integer enum)
+ts, _ := client.Analytics.Traffic(ctx, &proxyhat.AnalyticsParams{Period: proxyhat.Period7d})
+
+// Proxy presets (no show route: Get lists and filters)
+presets, _ := client.ProxyPresets.List(ctx)
+
+// Proxy descriptors: the server builds a ready URL for a sub-user
+d, _ := client.ProxyDescriptors.Create(ctx, &proxyhat.CreateProxyDescriptorParams{
+	SubUserUUID: id, Location: &proxyhat.DescriptorLocation{Country: "us"},
+})
+
+// Profile and API keys
+prefs, _ := client.Profile.GetPreferences(ctx)
+keys, _ := client.Profile.ListAPIKeys(ctx)
+
+// Coupons
+cr, _ := client.Coupons.Validate(ctx, proxyhat.CouponParams{Code: "WELCOME"})
+
+// Plans
+regular, _ := client.Plans.ListRegular(ctx)
+sub, _ := client.Plans.ListSubscriptions(ctx)
+isp, _ := client.Plans.GetISP(ctx, planID)
+
+// Payments: there is no default gate, pick one (see Payments.Geo)
+pay, _ := client.Payments.Create(ctx, proxyhat.CreatePaymentParams{
+	Type: proxyhat.PaymentTypeRegular, PlanID: planID, Gate: proxyhat.GateCard,
+})
+status, _ := client.Payments.Check(ctx, pay.PaymentID)
+geo, _ := client.Payments.Geo(ctx)
+
+// Subscription
+_, _ = client.Subscription.BillingPortal(ctx)
+_, _ = client.Subscription.Cancel(ctx)
+
+// ISP proxies, store and auto-renewal
+list, _ := client.ISPProxies.List(ctx)
+_, _ = client.ISPProxies.UpdateNotes(ctx, ispID, "primary")
+_, _ = client.ISPProxies.Test(ctx, ispID)
+cat, _ := client.ISPStore.Catalog(ctx)
+_ = client.ISPSubscriptions.Cancel(ctx, subID)
+
+// Tools
+info, _ := client.Tools.IPInfo(ctx, "8.8.8.8")
+res, _ := client.Tools.ProxyCheck(ctx, "host:port:user:pass", nil)
+
+// Reseller: account, catalog, ledger, topups, orders, proxies, webhook
+acc, meta, _ := client.Reseller.Account(ctx)
+plans, _, _ := client.Reseller.Catalog.List(ctx)
+topup, _ := client.Reseller.Topups.Create(ctx, &proxyhat.CreateResellerTopupParams{AmountUSD: 100})
+order, _ := client.Reseller.Orders.Create(ctx, &proxyhat.CreateResellerOrderParams{PlanID: plans[0].ID, Quantity: 1})
+whk, _ := client.Reseller.Webhook.Get(ctx)
+```
+
+## Services
+
+| Service | Methods |
+|---------|---------|
+| `client.Auth` | Register, Login, User, Logout |
+| `client.SubUsers` | List, Create, Get, Update, Delete, ResetUsage, BulkDelete, BulkMoveToGroup |
+| `client.SubUserGroups` | List, Create, Get, Update, Delete |
+| `client.Locations` | Countries, Regions, Cities, ISPs, Zipcodes |
+| `client.Analytics` | Traffic, TrafficTotal, Requests, RequestsTotal, DomainBreakdown |
+| `client.ProxyPresets` | List, Create, Get, Update, Delete |
+| `client.ProxyDescriptors` | Create |
+| `client.Profile` | GetPreferences, UpdatePreferences, ListAPIKeys, CreateAPIKey, DeleteAPIKey, RegenerateAPIKey |
+| `client.Coupons` | Validate, Apply, Redeem |
+| `client.Plans` | ListRegular, ListSubscriptions, GetRegular, GetSubscription, GetISP, PricingRegular, PricingSubscriptions |
+| `client.Payments` | List, Create, Get, Check, Invoice, Cryptocurrencies, Geo |
+| `client.Subscription` | Cancel, BillingPortal |
+| `client.ISPProxies` | List, History, Get, UpdateNotes, Test |
+| `client.ISPStore` | Catalog, TariffRequest |
+| `client.ISPSubscriptions` | Cancel |
+| `client.Tools` | IPInfo, ProxyCheck |
+| `client.Reseller` | Apply, Account, Ledger; Catalog, Topups, Orders, Proxies, Webhook sub-services |
+
+Not covered: webhooks, CRM, bot, ops, blog, discord, bug reports and partner endpoints.
 
 ## Documentation
 
