@@ -4,7 +4,7 @@ Module `github.com/ProxyHatCom/go-sdk`, package `proxyhat`, standard library onl
 
 ## Coverage
 
-Auth (Register, Login, User, Logout), SubUsers, SubUserGroups, Locations, Analytics, ProxyPresets, ProxyDescriptors, Profile, Coupons, Plans (incl. ISP), Payments, Subscription, ISPProxies, ISPStore, ISPSubscriptions, Tools, Reseller (Apply, Account, Ledger, Catalog, Topups, Orders, Proxies, Webhook), plus the local `ConnectionURL` helper.
+Auth (Register, Login, User, Logout), SubUsers, SubUserGroups, Locations, Analytics, ProxyPresets, ProxyDescriptors, Connections, ProxyTests, Profile, Coupons, Plans (incl. ISP), Payments, Subscription, ISPProxies, ISPStore, ISPSubscriptions, Tools, Reseller (Apply, Account, Ledger, Catalog, Topups, Orders, Proxies, Webhook), plus the local `ConnectionURL` helper.
 
 Not covered on purpose: webhooks, CRM, bot, ops, blog, discord, bug reports, partner/plan-grants, and dashboard-only flows (2FA management, email change, password change, social login).
 
