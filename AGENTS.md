@@ -12,11 +12,12 @@ Not covered on purpose: webhooks, CRM, bot, ops, blog, discord, bug reports, par
 
 ## Traps
 
-- **Bytes.** Traffic is integer bytes (`int64`), 1 GB = 10^9. Use `GB(n)`. Never send gigabytes or strings.
+- **Bytes.** Traffic is integer bytes (`int64`), 1 GB = 10^9. Use `GB(n)`. Never send gigabytes or strings. Preserve integer precision when clearing a group.
 - **0 cuts off.** `TrafficLimit: Int64(0)` stops all traffic for the sub-user. It is not "unlimited". `nil` leaves it unchanged.
 - **City needs region.** `ConnectionURL` returns `ErrCityWithoutRegion`. Location codes are sent verbatim (lowercased), not slugified.
 - **Default filter.** `ConnectionOptions.Filter == ""` means no quality filter; the server `ProxyDescriptors.Create` defaults to `filter-medium`. Do not change either silently.
-- **POST is not retried on 5xx** (money: payments, orders, renewals). 429 is retried on any method. 502/503/504 and network errors retry only GET/PUT/DELETE. Reseller orders and renewals need an `Idempotency-Key`; pass your own to make manual re-sends safe.
+- **POST is not retried on 5xx** (money: payments, orders, renewals). 429 is retried on any method, honouring `Retry-After` even with a truncated body. Never retry a request carrying a one-time `twofa_code`. 502/503/504 and network errors retry only GET/PUT/DELETE. Reseller orders and renewals need an `Idempotency-Key`. Reuse the same key for manual retries. The purchase example requires `ORDER_KEY` so callers can reuse the key after a lost response.
+- **Reseller pagination.** Ledger, top-ups, orders, proxies and webhook deliveries take optional `Page` and `PerPage` fields.
 - **Which token.** The API token (Bearer) is for `api.proxyhat.com`. The sub-user proxy username and password are for `gate.proxyhat.com`. They are different.
 - **Response shapes differ.** Most responses are `{success,payload,meta,...}`; payments and analytics are flat or wrapped in `data`; `Payments.Create`, `Subscription.*`, `Payments.Geo` and `ISPProxies.Test` are decoded from the whole body (`doRequestWhole`). `unwrap` prefers `payload`, then `data`: a flat response that has a `data` key must use `doRequestWhole`.
 - **Sub-user writes** send the uuid in the path and as `uuid` in the body. `Delete`/`BulkDelete` may need `twofa_code` (403 with `Requires2FA`).
@@ -26,7 +27,7 @@ Not covered on purpose: webhooks, CRM, bot, ops, blog, discord, bug reports, par
 
 ## Checks
 
-Go runs through docker, there is no host toolchain:
+Run the checks with Go 1.24 in Docker.
 
 ```bash
 docker run --rm -v "$PWD":/w -w /w --user 1000 -e HOME=/tmp -e GOCACHE=/tmp/gc -e GOPATH=/tmp/gp golang:1.24 sh -c 'gofmt -l . && go vet ./... && go test -race ./...'

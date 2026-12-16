@@ -220,3 +220,45 @@ func TestResellerOrderReplay(t *testing.T) {
 		t.Fatalf("renewal=%+v err=%v", o, err)
 	}
 }
+
+func TestClearSubUserGroupPreservesTrafficLimit(t *testing.T) {
+	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]json.RawMessage
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		if string(body["traffic_limit"]) != "9007199254740993" || string(body["sub_user_group_id"]) != "null" {
+			t.Errorf("unexpected update: %s", body)
+		}
+		w.Write([]byte(`{}`))
+	})
+	_, err := c.SubUsers.Update(context.Background(), "u1", UpdateSubUserParams{
+		ClearSubUserGroup: true, TrafficLimit: Int64(9007199254740993),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestResellerPagination(t *testing.T) {
+	ctx := context.Background()
+	p := &ResellerListParams{Page: Int(2), PerPage: Int(25)}
+	for name, call := range map[string]func(*Client){
+		"ledger": func(c *Client) {
+			c.Reseller.Ledger(ctx, &ResellerLedgerParams{Page: p.Page, PerPage: p.PerPage})
+		},
+		"topups": func(c *Client) { c.Reseller.Topups.List(ctx, nil, p) },
+		"orders": func(c *Client) {
+			c.Reseller.Orders.List(ctx, &ResellerOrdersParams{Page: p.Page, PerPage: p.PerPage})
+		},
+		"proxies": func(c *Client) {
+			c.Reseller.Proxies.List(ctx, &ResellerProxiesParams{Page: p.Page, PerPage: p.PerPage})
+		},
+		"deliveries": func(c *Client) { c.Reseller.Webhook.Deliveries(ctx, p) },
+	} {
+		_, _, _, query := capture(t, `{}`, call)
+		if query != "page=2&per_page=25" {
+			t.Errorf("%s query = %q", name, query)
+		}
+	}
+}

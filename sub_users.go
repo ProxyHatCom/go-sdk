@@ -83,7 +83,7 @@ func (s *SubUsersService) Update(ctx context.Context, id string, params UpdateSu
 		if err != nil {
 			return nil, err
 		}
-		m := map[string]any{}
+		m := map[string]json.RawMessage{}
 		if err := json.Unmarshal(raw, &m); err != nil {
 			return nil, err
 		}

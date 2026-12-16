@@ -200,42 +200,26 @@ func (c *Client) do(ctx context.Context, r request) (*http.Response, []byte, err
 
 		body, rerr := io.ReadAll(resp.Body)
 		resp.Body.Close()
-		if rerr != nil {
-			if ctx.Err() == nil && attempt < c.maxRetries && canRetryServerError(r.method) && !oneTime {
-				if serr := c.sleep(ctx, backoff(attempt)); serr != nil {
-					return nil, nil, serr
+		// A 429 rejects the request before execution, even if its body is truncated.
+		retryStatus := resp.StatusCode == http.StatusTooManyRequests ||
+			(retryableStatus(resp.StatusCode) && canRetryServerError(r.method))
+		retryRead := rerr != nil && canRetryServerError(r.method)
+		if (retryStatus || retryRead) && !oneTime && attempt < c.maxRetries && ctx.Err() == nil {
+			wait := backoff(attempt)
+			if retryStatus {
+				if after := parseRetryAfter(resp.Header.Get("Retry-After")); after > 0 {
+					wait = after
 				}
-				continue
 			}
+			if serr := c.sleep(ctx, wait); serr != nil {
+				return nil, nil, serr
+			}
+			continue
+		}
+		if rerr != nil {
 			return nil, nil, fmt.Errorf("failed to read response body: %w", rerr)
 		}
 		resp.Body = io.NopCloser(bytes.NewReader(body))
-
-		if attempt < c.maxRetries {
-			switch {
-			case resp.StatusCode == http.StatusTooManyRequests && !oneTime:
-				// 429 means the request was rejected before running: safe for any method,
-				// except a request carrying a one-time twofa_code (a retry would
-				// replay a spent TOTP).
-				wait := parseRetryAfter(resp.Header.Get("Retry-After"))
-				if wait == 0 {
-					wait = backoff(attempt)
-				}
-				if serr := c.sleep(ctx, wait); serr != nil {
-					return nil, nil, serr
-				}
-				continue
-			case retryableStatus(resp.StatusCode) && canRetryServerError(r.method) && !oneTime:
-				wait := parseRetryAfter(resp.Header.Get("Retry-After"))
-				if wait == 0 {
-					wait = backoff(attempt)
-				}
-				if serr := c.sleep(ctx, wait); serr != nil {
-					return nil, nil, serr
-				}
-				continue
-			}
-		}
 
 		if err := checkResponse(resp, body); err != nil {
 			return nil, nil, err

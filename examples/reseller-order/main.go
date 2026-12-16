@@ -1,4 +1,4 @@
-// Quotes a reseller order and buys it only when CONFIRM=1.
+// Quotes a reseller order and buys it only with CONFIRM=1 and ORDER_KEY.
 // Run: PROXYHAT_API_KEY=... go run ./examples/reseller-order
 package main
 
@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 
 	proxyhat "github.com/ProxyHatCom/go-sdk"
 )
@@ -32,15 +33,23 @@ func main() {
 	fmt.Println("quote:", quote)
 
 	if os.Getenv("CONFIRM") != "1" {
-		fmt.Println("set CONFIRM=1 to buy")
+		fmt.Println("set CONFIRM=1 and a unique ORDER_KEY to buy")
 		return
 	}
-	// The same IdempotencyKey makes a retry after a network error safe.
-	order, err := client.Reseller.Orders.Create(ctx, &proxyhat.CreateResellerOrderParams{
-		PlanID: plan.ID, Quantity: 1, IdempotencyKey: os.Getenv("ORDER_KEY"),
-	})
+	order, err := buy(ctx, client, plan.ID)
 	if err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println("order", order.ID, order.Status)
+}
+
+func buy(ctx context.Context, client *proxyhat.Client, planID string) (*proxyhat.ResellerOrder, error) {
+	// A lost response can hide a successful purchase. Reuse this key on reruns.
+	key := strings.TrimSpace(os.Getenv("ORDER_KEY"))
+	if key == "" {
+		return nil, fmt.Errorf("set ORDER_KEY before buying and reuse it for retries of this order")
+	}
+	return client.Reseller.Orders.Create(ctx, &proxyhat.CreateResellerOrderParams{
+		PlanID: planID, Quantity: 1, IdempotencyKey: key,
+	})
 }

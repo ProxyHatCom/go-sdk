@@ -84,8 +84,10 @@ Helpers: `IsAuthenticationError`, `IsPermissionError`, `IsNotFoundError`, `IsVal
 
 The default is 2 retries (`WithMaxRetries(n)`; 0 disables):
 
-- **429** is retried on any method, waiting for `Retry-After` (capped at 60 s); a request carrying a `twofa_code` is never retried, because a TOTP code is single-use;
+- **429** is retried on any method, waiting for `Retry-After` (capped at 60 s) even if the response body is truncated. A request carrying a `twofa_code` is never retried, because a TOTP code is single-use;
 - **502/503/504 and connection errors** are retried only for GET, PUT and DELETE. A **POST is never retried on a 5xx**, because the request may have been processed (a duplicate payment or order). For `Reseller.Orders.Create` and `Reseller.Proxies.Renew` the generated `IdempotencyKey` is written back into the params struct you pass (`CreateResellerOrderParams`, `RenewResellerProxyParams`); after a network error call again with the same struct.
+
+The [reseller order example](examples/reseller-order) only quotes by default. To buy, set `CONFIRM=1` and a unique `ORDER_KEY`. Save the key before running the example. If the response is lost, the order may already have succeeded. Rerun the same order with the same key to avoid buying twice. Use a new key for each new purchase.
 
 The rate limit is 120 requests per minute.
 
@@ -108,6 +110,8 @@ A **city needs a region**: `ConnectionURL` returns `ErrCityWithoutRegion` otherw
 ## Resources
 
 One example per resource. Runnable scripts are in [examples/](examples).
+
+Reseller ledger entries, top-ups, orders, proxies and webhook deliveries accept `Page` and `PerPage`. For example, pass `&proxyhat.ResellerOrdersParams{Page: proxyhat.Int(2), PerPage: proxyhat.Int(25)}` to `client.Reseller.Orders.List` for the second page. Request the next page while `CurrentPage < LastPage`.
 
 ```go
 // Sub-users (traffic in bytes; PUT/DELETE send the uuid in path and body)
@@ -134,7 +138,7 @@ presets, _ := client.ProxyPresets.List(ctx)
 
 // Proxy descriptors: the server builds a ready URL for a sub-user
 d, _ := client.ProxyDescriptors.Create(ctx, &proxyhat.CreateProxyDescriptorParams{
-	SubUserUUID: id, Location: &proxyhat.DescriptorLocation{Country: "us"},
+	SubUserUUID: id, Protocol: proxyhat.ProtocolHTTP, Location: &proxyhat.DescriptorLocation{Country: "us"},
 })
 
 // Profile and API keys
@@ -175,7 +179,13 @@ res, _ := client.Tools.ProxyCheck(ctx, "host:port:user:pass", nil)
 acc, meta, _ := client.Reseller.Account(ctx)
 plans, _, _ := client.Reseller.Catalog.List(ctx)
 topup, _ := client.Reseller.Topups.Create(ctx, &proxyhat.CreateResellerTopupParams{AmountUSD: 100})
-order, _ := client.Reseller.Orders.Create(ctx, &proxyhat.CreateResellerOrderParams{PlanID: plans[0].ID, Quantity: 1})
+key := strings.TrimSpace(os.Getenv("ORDER_KEY"))
+if key == "" {
+	log.Fatal("set ORDER_KEY and reuse it for retries of this order")
+}
+order, _ := client.Reseller.Orders.Create(ctx, &proxyhat.CreateResellerOrderParams{
+	PlanID: plans[0].ID, Quantity: 1, IdempotencyKey: key,
+})
 whk, _ := client.Reseller.Webhook.Get(ctx)
 ```
 

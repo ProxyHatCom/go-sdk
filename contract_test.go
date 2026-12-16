@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -106,7 +107,7 @@ func TestContractEverySDKCallMatchesARoute(t *testing.T) {
 	c.ProxyPresets.Update(ctx, "p1", UpdateProxyPresetParams{})
 	c.ProxyPresets.Delete(ctx, "p1")
 
-	c.ProxyDescriptors.Create(ctx, &CreateProxyDescriptorParams{SubUserUUID: "u1"})
+	c.ProxyDescriptors.Create(ctx, &CreateProxyDescriptorParams{SubUserUUID: "u1", Protocol: ProtocolHTTP})
 
 	c.Profile.GetPreferences(ctx)
 	c.Profile.UpdatePreferences(ctx, map[string]any{})
@@ -175,6 +176,9 @@ func TestContractEverySDKCallMatchesARoute(t *testing.T) {
 	r.Webhook.Deliveries(ctx, nil)
 	r.Webhook.RotateSecret(ctx)
 
+	if !slices.Contains(calls, recorded{http.MethodPost, "/proxy-descriptors"}) {
+		t.Error("missing POST /proxy-descriptors")
+	}
 	if len(calls) < 85 {
 		t.Fatalf("expected at least 85 recorded calls, got %d", len(calls))
 	}
