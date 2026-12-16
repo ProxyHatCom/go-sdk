@@ -39,6 +39,12 @@ This release makes the SDK match the real public API. Most 0.1.0 calls used path
 
 ### Fixed
 
+- `ErrorCode` now reads reseller codes from `errors`, including `restriction.type`
+- `Plans.GetRegular` and `Plans.GetSubscription` escape plan names in request paths
+- `Reseller.Orders.Create` accepts nil params without panicking
+- `ResellerOrder.Replayed` flags repeated purchases and renewals that return the original order
+- Order quotes and purchases omit zero quantity so the server defaults to one
+- Sticky session TTLs drop leftover seconds when they include hours
 - Wrong paths and fields on sub-users, analytics, payments, plans, profile
 - `SubUserGroups.Get` and `ProxyPresets.Get` called routes that do not exist; they now list and filter
 

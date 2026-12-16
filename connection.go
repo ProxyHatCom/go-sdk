@@ -98,7 +98,7 @@ func humanizeTTL(seconds int) string {
 	if m > 0 {
 		fmt.Fprintf(&b, "%dm", m)
 	}
-	if s > 0 {
+	if h == 0 && s > 0 {
 		fmt.Fprintf(&b, "%ds", s)
 	}
 	return b.String()

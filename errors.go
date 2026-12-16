@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -132,6 +134,28 @@ func AsRateLimitError(err error) (*RateLimitError, bool) {
 	return nil, false
 }
 
+var machineCode = regexp.MustCompile(`^[A-Za-z_]+$`)
+
+func codeFromErrors(errs any) string {
+	fields, _ := errs.(map[string]any)
+	restriction, _ := fields["restriction"].(map[string]any)
+	if code, ok := restriction["type"].(string); ok {
+		return code
+	}
+
+	keys := make([]string, 0, len(fields))
+	for key := range fields {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if code, ok := fields[key].(string); ok && machineCode.MatchString(code) {
+			return code
+		}
+	}
+	return ""
+}
+
 func checkResponse(resp *http.Response, body []byte) error {
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return nil
@@ -152,6 +176,9 @@ func checkResponse(resp *http.Response, body []byte) error {
 		}
 		if c, ok := raw["code"]; ok {
 			_ = json.Unmarshal(c, &code)
+		}
+		if code == "" {
+			code = codeFromErrors(errs)
 		}
 		if r, ok := raw["requires_2fa"]; ok {
 			_ = json.Unmarshal(r, &requires2FA)

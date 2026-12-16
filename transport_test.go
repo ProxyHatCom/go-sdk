@@ -167,3 +167,20 @@ func TestRateLimitErrorAfterRetries(t *testing.T) {
 		t.Fatalf("rate limit: %v", err)
 	}
 }
+
+func TestResellerErrorCode(t *testing.T) {
+	for _, tt := range []struct{ body, want string }{
+		{`{"success":false,"errors":{"balance":"insufficient_balance"},"description":"Insufficient balance"}`, "insufficient_balance"},
+		{`{"errors":{"amount_usd":"below_minimum"}}`, "below_minimum"},
+		{`{"errors":{"plan":"isp_discontinued"}}`, "isp_discontinued"},
+		{`{"errors":{"plan":"isp_discontinued","restriction":{"type":"ISP_PURCHASE_BLOCKED"}}}`, "ISP_PURCHASE_BLOCKED"},
+		{`{"errors":{"amount_usd":["The amount is required."]}}`, ""},
+		{`{"errors":{"z":"last","a":"Human message","b":"first"}}`, "first"},
+		{`{"code":"ISP_DISCONTINUED","errors":{"plan":"isp_discontinued"}}`, "ISP_DISCONTINUED"},
+	} {
+		err := checkResponse(&http.Response{StatusCode: http.StatusUnprocessableEntity}, []byte(tt.body))
+		if got := ErrorCode(err); got != tt.want {
+			t.Errorf("%s: got %q, want %q", tt.body, got, tt.want)
+		}
+	}
+}
