@@ -168,7 +168,7 @@ func TestContractEverySDKCallMatchesARoute(t *testing.T) {
 	r.Proxies.List(ctx, nil)
 	r.Proxies.Get(ctx, "x1")
 	r.Proxies.Update(ctx, "x1", &UpdateResellerProxyParams{})
-	r.Proxies.Renew(ctx, "x1", "")
+	r.Proxies.Renew(ctx, "x1", nil)
 	r.Proxies.Test(ctx, "x1")
 	r.Webhook.Get(ctx)
 	r.Webhook.Update(ctx, "https://example.com/h")

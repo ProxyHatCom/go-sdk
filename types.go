@@ -1,5 +1,7 @@
 package proxyhat
 
+import "encoding/json"
+
 // Auth types
 
 type RegisterResponse struct {
@@ -15,15 +17,15 @@ type LoginResponse struct {
 }
 
 type TrafficInfo struct {
-	Subscription          *string `json:"subscription"`
-	SubscriptionStartsAt  *string `json:"subscription_starts_at"`
-	SubscriptionExpiresAt *string `json:"subscription_expires_at"`
-	RegularBytes          int64   `json:"regular_bytes"`
-	RegularHuman          string  `json:"regular_human"`
-	SubscriptionBytes     int64   `json:"subscription_bytes"`
-	SubscriptionHuman     string  `json:"subscription_human"`
-	TotalBytes            int64   `json:"total_bytes"`
-	TotalHuman            string  `json:"total_human"`
+	Subscription          json.RawMessage `json:"subscription"`
+	SubscriptionStartsAt  *string         `json:"subscription_starts_at"`
+	SubscriptionExpiresAt *string         `json:"subscription_expires_at"`
+	RegularBytes          int64           `json:"regular_bytes"`
+	RegularHuman          string          `json:"regular_human"`
+	SubscriptionBytes     int64           `json:"subscription_bytes"`
+	SubscriptionHuman     string          `json:"subscription_human"`
+	TotalBytes            int64           `json:"total_bytes"`
+	TotalHuman            string          `json:"total_human"`
 }
 
 type User struct {
@@ -82,7 +84,6 @@ type Country struct {
 type Region struct {
 	Code           string  `json:"code"`
 	Name           string  `json:"name"`
-	CountryCode    string  `json:"country_code"`
 	Availability   *string `json:"availability"`
 	ConnectionType *string `json:"connection_type"`
 }
@@ -90,7 +91,6 @@ type Region struct {
 type City struct {
 	Code           string  `json:"code"`
 	Name           string  `json:"name"`
-	CountryCode    string  `json:"country_code"`
 	RegionCode     *string `json:"region_code"`
 	Availability   *string `json:"availability"`
 	ConnectionType *string `json:"connection_type"`
@@ -99,7 +99,6 @@ type City struct {
 type ISP struct {
 	Code           string  `json:"code"`
 	Name           string  `json:"name"`
-	CountryCode    string  `json:"country_code"`
 	Availability   *string `json:"availability"`
 	ConnectionType *string `json:"connection_type"`
 }
@@ -162,7 +161,7 @@ type APIKey struct {
 // Coupon types
 
 type Coupon struct {
-	ID          string   `json:"id"`
+	ID          int64    `json:"id"`
 	Code        string   `json:"code"`
 	Type        string   `json:"type"`
 	Data        any      `json:"data"`

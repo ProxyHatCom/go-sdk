@@ -1,6 +1,9 @@
 package proxyhat
 
-import "context"
+import (
+	"context"
+	"net/url"
+)
 
 // PlansService handles plan endpoints.
 type PlansService struct {
@@ -51,7 +54,7 @@ func (s *PlansService) GetSubscription(ctx context.Context, name string) (*Subsc
 // answers 403/404/discontinued errors for most accounts.
 func (s *PlansService) GetISP(ctx context.Context, id string) (ISPPlan, error) {
 	var result ISPPlan
-	err := s.client.doRequestWhole(ctx, "GET", "plans/isp/"+id, nil, &result)
+	err := s.client.doRequestWhole(ctx, "GET", "plans/isp/"+url.PathEscape(id), nil, &result)
 	if err != nil {
 		return nil, err
 	}

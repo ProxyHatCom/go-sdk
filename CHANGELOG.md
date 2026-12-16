@@ -15,7 +15,7 @@ This release makes the SDK match the real public API. Most 0.1.0 calls used path
 - `Reseller`: Apply, Account, Ledger, Catalog, Topups, Orders (Quote, Create, List, Get), Proxies (List, Get, Update, Renew, Test), Webhook (Get, Update, Deliveries, RotateSecret)
 - `ConnectionURL` / `ConnectionUsername` helper for `gate.proxyhat.com` (HTTP 8080, `socks5h://` on 1080), with `ErrCityWithoutRegion`
 - `GB()` and `BytesPerGB`; `Int64` pointer helper
-- Retries: 429 on any method honouring `Retry-After`; 502/503/504 and connection errors on GET/PUT/DELETE only; `WithMaxRetries` (default 2, 0 disables)
+- Retries: 429 on any method honouring `Retry-After` (capped at 60 s, never for requests with `twofa_code`); 502/503/504 and connection errors on GET/PUT/DELETE only; `WithMaxRetries` (default 2, 0 disables)
 - `Error.Code`, `Error.Requires2FA`, `IsTwoFactorRequired`, `ErrorCode`
 - `User-Agent: proxyhat-go/<version>` from a single `Version` constant
 - Contract test against `testdata/api-routes.json`, `examples/`, `AGENTS.md`

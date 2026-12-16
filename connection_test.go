@@ -54,12 +54,12 @@ func TestConnectionSticky(t *testing.T) {
 	if !regexp.MustCompile(`^bob-country-any-sid-[0-9a-f]{16}-ttl-30m$`).MatchString(got) {
 		t.Fatalf("default sticky: %s", got)
 	}
-	got, _ = ConnectionUsername(ConnectionOptions{Username: "bob", Session: SessionSticky, SessionID: "aa", TTLSeconds: 5})
+	got, _ = ConnectionUsername(ConnectionOptions{Username: "bob", Session: SessionSticky, SessionID: "aabbccdd", TTLSeconds: 5})
 	if !strings.HasSuffix(got, "-ttl-1m") {
 		t.Fatalf("ttl must clamp to 60s: %s", got)
 	}
-	got, _ = ConnectionUsername(ConnectionOptions{Username: "bob", Session: SessionNoRotate, SessionID: "aa"})
-	if got != "bob-country-any-sid-aa-norotate-true" {
+	got, _ = ConnectionUsername(ConnectionOptions{Username: "bob", Session: SessionNoRotate, SessionID: "aabbccdd"})
+	if got != "bob-country-any-sid-aabbccdd-norotate-true" {
 		t.Fatalf("norotate: %s", got)
 	}
 }

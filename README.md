@@ -84,8 +84,8 @@ Helpers: `IsAuthenticationError`, `IsPermissionError`, `IsNotFoundError`, `IsVal
 
 The default is 2 retries (`WithMaxRetries(n)`; 0 disables):
 
-- **429** is retried on any method, waiting for `Retry-After`;
-- **502/503/504 and connection errors** are retried only for GET, PUT and DELETE. A **POST is never retried on a 5xx**, because the request may have been processed (a duplicate payment or order). For `Reseller.Orders.Create` and `Reseller.Proxies.Renew` pass your own `IdempotencyKey` and re-send it yourself.
+- **429** is retried on any method, waiting for `Retry-After` (capped at 60 s); a request carrying a `twofa_code` is never retried, because a TOTP code is single-use;
+- **502/503/504 and connection errors** are retried only for GET, PUT and DELETE. A **POST is never retried on a 5xx**, because the request may have been processed (a duplicate payment or order). For `Reseller.Orders.Create` and `Reseller.Proxies.Renew` the generated `IdempotencyKey` is written back into the params struct you pass (`CreateResellerOrderParams`, `RenewResellerProxyParams`); after a network error call again with the same struct.
 
 The rate limit is 120 requests per minute.
 

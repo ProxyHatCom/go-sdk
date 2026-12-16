@@ -37,7 +37,7 @@ func main() {
 	}
 	// The same IdempotencyKey makes a retry after a network error safe.
 	order, err := client.Reseller.Orders.Create(ctx, &proxyhat.CreateResellerOrderParams{
-		PlanID: plan.ID, Quantity: 1, IdempotencyKey: "example-order-1",
+		PlanID: plan.ID, Quantity: 1, IdempotencyKey: os.Getenv("ORDER_KEY"),
 	})
 	if err != nil {
 		log.Fatal(err)

@@ -152,7 +152,7 @@ func TestToolsIPInfoQuery(t *testing.T) {
 func TestProxyDescriptorCreate(t *testing.T) {
 	_, _, b, _ := capture(t, `{"success":true,"payload":{"host":"gate.proxyhat.com","port":8080,"username":"u","password":"p","url":"http://u:p@gate.proxyhat.com:8080"}}`, func(c *Client) {
 		d, err := c.ProxyDescriptors.Create(context.Background(), &CreateProxyDescriptorParams{
-			SubUserUUID: "u1", Location: &DescriptorLocation{Country: "us"},
+			SubUserUUID: "u1", Protocol: "http", Location: &DescriptorLocation{Country: "us"},
 		})
 		if err != nil || d.Port != 8080 {
 			t.Fatalf("%+v %v", d, err)

@@ -6,7 +6,7 @@ package proxyhat
 type RegularPlan struct {
 	ID         string  `json:"id"`
 	Name       string  `json:"name"`
-	GB         int     `json:"gb"`
+	GB         float64 `json:"gb"`
 	PricePerGB float64 `json:"price_per_gb"`
 	PriceTotal float64 `json:"price_total"`
 	Currency   string  `json:"currency"`
@@ -16,7 +16,7 @@ type RegularPlan struct {
 type SubscriptionPlan struct {
 	ID              string  `json:"id"`
 	Name            string  `json:"name"`
-	GB              int     `json:"gb"`
+	GB              float64 `json:"gb"`
 	PricePerGB      float64 `json:"price_per_gb"`
 	PriceTotal      float64 `json:"price_total"`
 	Period          string  `json:"period"`
@@ -64,12 +64,15 @@ type PaymentDetails struct {
 	IsFirstPaid      *bool       `json:"is_first_paid,omitempty"`
 	PayAddress       *string     `json:"pay_address,omitempty"`
 	CryptoAmount     any         `json:"crypto_amount,omitempty"`
-	HostedCheckout   *string     `json:"hosted_checkout,omitempty"`
+	HostedCheckout   *bool       `json:"hosted_checkout,omitempty"`
 	Crypto           *CryptoInfo `json:"crypto,omitempty"`
 	TxHash           *string     `json:"tx_hash,omitempty"`
 }
 
-// PaymentTraffic is the traffic granted by a completed payment (bytes).
+// PaymentTraffic is the WHOLE traffic balance of the account (regular,
+// subscription and total, in bytes) read right after the payment completed.
+// It is not the amount this payment credited; compare against an earlier
+// balance snapshot if you need the delta.
 type PaymentTraffic struct {
 	RegularBytes          int64   `json:"regular_bytes"`
 	RegularHuman          string  `json:"regular_human"`
@@ -83,7 +86,8 @@ type PaymentTraffic struct {
 	SubscriptionExpiresAt *string `json:"subscription_expires_at"`
 }
 
-// PaymentStatus is GET /payments/{id}/check. Traffic is set once the payment is complete.
+// PaymentStatus is GET /payments/{id}/check. Traffic (the account balance
+// after completion, not the credited amount) is set once the payment is complete.
 type PaymentStatus struct {
 	Gate        string          `json:"gate"`
 	ProductType string          `json:"product_type"`
@@ -95,18 +99,18 @@ type PaymentStatus struct {
 
 // Payment is one row of GET /payments.
 type Payment struct {
-	ID               string  `json:"id"`
-	InvoiceID        *string `json:"invoice_id"`
-	CreatedAt        *string `json:"created_at"`
-	ProductType      string  `json:"product_type"`
-	PaymentType      *string `json:"payment_type"`
-	PurchaseCategory *string `json:"purchase_category"`
-	AmountTraffic    *string `json:"amount_traffic"`
-	TotalPrice       string  `json:"total_price"`
-	CreditApplied    any     `json:"credit_applied"`
-	AmountCharged    any     `json:"amount_charged"`
-	Status           string  `json:"status"`
-	DownloadURL      *string `json:"download_url"`
+	ID               string   `json:"id"`
+	InvoiceID        *string  `json:"invoice_id"`
+	CreatedAt        *string  `json:"created_at"`
+	ProductType      string   `json:"product_type"`
+	PaymentType      *string  `json:"payment_type"`
+	PurchaseCategory *string  `json:"purchase_category"`
+	AmountTraffic    *float64 `json:"amount_traffic"`
+	TotalPrice       string   `json:"total_price"`
+	CreditApplied    any      `json:"credit_applied"`
+	AmountCharged    any      `json:"amount_charged"`
+	Status           string   `json:"status"`
+	DownloadURL      *string  `json:"download_url"`
 }
 
 type Cryptocurrency struct {

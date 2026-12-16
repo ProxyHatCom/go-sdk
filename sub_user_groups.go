@@ -1,6 +1,9 @@
 package proxyhat
 
-import "context"
+import (
+	"context"
+	"net/url"
+)
 
 // SubUserGroupsService handles sub-user group endpoints.
 type SubUserGroupsService struct {
@@ -55,7 +58,7 @@ func (s *SubUserGroupsService) Get(ctx context.Context, id string) (*SubUserGrou
 // Update modifies a sub-user group.
 func (s *SubUserGroupsService) Update(ctx context.Context, id string, params UpdateSubUserGroupParams) (*SubUserGroup, error) {
 	var result SubUserGroup
-	err := s.client.doRequest(ctx, "PUT", "sub-user-groups/"+id, params, &result)
+	err := s.client.doRequest(ctx, "PUT", "sub-user-groups/"+url.PathEscape(id), params, &result)
 	if err != nil {
 		return nil, err
 	}
@@ -64,5 +67,5 @@ func (s *SubUserGroupsService) Update(ctx context.Context, id string, params Upd
 
 // Delete removes a sub-user group.
 func (s *SubUserGroupsService) Delete(ctx context.Context, id string) error {
-	return s.client.doRequest(ctx, "DELETE", "sub-user-groups/"+id, nil, nil)
+	return s.client.doRequest(ctx, "DELETE", "sub-user-groups/"+url.PathEscape(id), nil, nil)
 }
