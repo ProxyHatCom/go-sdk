@@ -162,6 +162,8 @@ func (c *Client) do(ctx context.Context, r request) (*http.Response, []byte, err
 		reqURL += "?" + r.query.Encode()
 	}
 
+	// A one-time twofa_code is spent on first use: never replay it.
+	oneTime := hasOneTimeCode(payload)
 	for attempt := 0; ; attempt++ {
 		var bodyReader io.Reader
 		if payload != nil {
@@ -187,7 +189,7 @@ func (c *Client) do(ctx context.Context, r request) (*http.Response, []byte, err
 
 		resp, err := c.httpClient.Do(req)
 		if err != nil {
-			if ctx.Err() == nil && attempt < c.maxRetries && canRetryServerError(r.method) {
+			if ctx.Err() == nil && attempt < c.maxRetries && canRetryServerError(r.method) && !oneTime {
 				if serr := c.sleep(ctx, backoff(attempt)); serr != nil {
 					return nil, nil, serr
 				}
@@ -199,7 +201,7 @@ func (c *Client) do(ctx context.Context, r request) (*http.Response, []byte, err
 		body, rerr := io.ReadAll(resp.Body)
 		resp.Body.Close()
 		if rerr != nil {
-			if ctx.Err() == nil && attempt < c.maxRetries && canRetryServerError(r.method) {
+			if ctx.Err() == nil && attempt < c.maxRetries && canRetryServerError(r.method) && !oneTime {
 				if serr := c.sleep(ctx, backoff(attempt)); serr != nil {
 					return nil, nil, serr
 				}
@@ -211,7 +213,7 @@ func (c *Client) do(ctx context.Context, r request) (*http.Response, []byte, err
 
 		if attempt < c.maxRetries {
 			switch {
-			case resp.StatusCode == http.StatusTooManyRequests && !hasOneTimeCode(payload):
+			case resp.StatusCode == http.StatusTooManyRequests && !oneTime:
 				// 429 means the request was rejected before running: safe for any method,
 				// except a request carrying a one-time twofa_code (a retry would
 				// replay a spent TOTP).
@@ -223,7 +225,7 @@ func (c *Client) do(ctx context.Context, r request) (*http.Response, []byte, err
 					return nil, nil, serr
 				}
 				continue
-			case retryableStatus(resp.StatusCode) && canRetryServerError(r.method):
+			case retryableStatus(resp.StatusCode) && canRetryServerError(r.method) && !oneTime:
 				wait := parseRetryAfter(resp.Header.Get("Retry-After"))
 				if wait == 0 {
 					wait = backoff(attempt)
