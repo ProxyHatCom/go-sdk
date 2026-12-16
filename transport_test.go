@@ -202,3 +202,38 @@ func TestOneTimeCodeNeverRetried(t *testing.T) {
 		}
 	}
 }
+
+func TestRetryTruncatedResponse(t *testing.T) {
+	for _, tt := range []struct {
+		method string
+		status int
+		body   any
+		retry  bool
+	}{
+		{"GET", 429, nil, true},
+		{"POST", 429, nil, true},
+		{"GET", 503, nil, true},
+		{"POST", 503, nil, false},
+		{"DELETE", 429, map[string]string{"twofa_code": "123456"}, false},
+	} {
+		var calls atomic.Int32
+		c, sleeps := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+			if calls.Add(1) == 1 {
+				w.Header().Set("Retry-After", "7")
+				w.Header().Set("Content-Length", "100")
+				w.WriteHeader(tt.status)
+				w.Write([]byte("{"))
+				return
+			}
+			w.Write([]byte(`{}`))
+		})
+		err := c.doRequest(context.Background(), tt.method, "test", tt.body, nil)
+		if tt.retry {
+			if err != nil || calls.Load() != 2 || len(*sleeps) != 1 || (*sleeps)[0] != 7*time.Second {
+				t.Errorf("%s %d: err=%v calls=%d sleeps=%v", tt.method, tt.status, err, calls.Load(), *sleeps)
+			}
+		} else if err == nil || calls.Load() != 1 || len(*sleeps) != 0 {
+			t.Errorf("%s %d: expected failure without retry", tt.method, tt.status)
+		}
+	}
+}

@@ -32,12 +32,16 @@ func newResellerService(c *Client) *ResellerService {
 
 // ResellerListParams are the common paging params of reseller lists.
 type ResellerListParams struct {
+	Page    *int
 	PerPage *int
 }
 
-func (p *ResellerListParams) set(v url.Values) {
-	if p != nil && p.PerPage != nil {
-		v.Set("per_page", strconv.Itoa(*p.PerPage))
+func setPagination(v url.Values, page, perPage *int) {
+	if page != nil {
+		v.Set("page", strconv.Itoa(*page))
+	}
+	if perPage != nil {
+		v.Set("per_page", strconv.Itoa(*perPage))
 	}
 }
 
@@ -100,6 +104,7 @@ type ResellerLedgerParams struct {
 	Type    *string
 	From    *string
 	To      *string
+	Page    *int
 	PerPage *int
 }
 
@@ -124,9 +129,7 @@ func (s *ResellerService) Ledger(ctx context.Context, p *ResellerLedgerParams) (
 		setStr(v, "type", p.Type)
 		setStr(v, "from", p.From)
 		setStr(v, "to", p.To)
-		if p.PerPage != nil {
-			v.Set("per_page", strconv.Itoa(*p.PerPage))
-		}
+		setPagination(v, p.Page, p.PerPage)
 	}
 	var out Page[ResellerLedgerEntry]
 	if err := s.client.doRequestWithParams(ctx, "GET", "reseller/ledger", v, &out); err != nil {
@@ -224,7 +227,9 @@ func (s *ResellerTopupsService) Create(ctx context.Context, p *CreateResellerTop
 func (s *ResellerTopupsService) List(ctx context.Context, status *string, p *ResellerListParams) (*Page[ResellerTopup], error) {
 	v := url.Values{}
 	setStr(v, "status", status)
-	p.set(v)
+	if p != nil {
+		setPagination(v, p.Page, p.PerPage)
+	}
 	var out Page[ResellerTopup]
 	if err := s.client.doRequestWithParams(ctx, "GET", "reseller/topups", v, &out); err != nil {
 		return nil, err
@@ -356,6 +361,7 @@ type ResellerOrdersParams struct {
 	ExternalRef *string
 	From        *string
 	To          *string
+	Page        *int
 	PerPage     *int
 }
 
@@ -367,9 +373,7 @@ func (s *ResellerOrdersService) List(ctx context.Context, p *ResellerOrdersParam
 		setStr(v, "external_ref", p.ExternalRef)
 		setStr(v, "from", p.From)
 		setStr(v, "to", p.To)
-		if p.PerPage != nil {
-			v.Set("per_page", strconv.Itoa(*p.PerPage))
-		}
+		setPagination(v, p.Page, p.PerPage)
 	}
 	var out Page[ResellerOrder]
 	if err := s.client.doRequestWithParams(ctx, "GET", "reseller/orders", v, &out); err != nil {
@@ -399,6 +403,7 @@ type ResellerProxiesParams struct {
 	Country            *string
 	Status             *string
 	ExpiringWithinDays *int
+	Page               *int
 	PerPage            *int
 }
 
@@ -412,9 +417,7 @@ func (s *ResellerProxiesService) List(ctx context.Context, p *ResellerProxiesPar
 		if p.ExpiringWithinDays != nil {
 			v.Set("expiring_within_days", strconv.Itoa(*p.ExpiringWithinDays))
 		}
-		if p.PerPage != nil {
-			v.Set("per_page", strconv.Itoa(*p.PerPage))
-		}
+		setPagination(v, p.Page, p.PerPage)
 	}
 	var out Page[ResellerProxy]
 	if err := s.client.doRequestWithParams(ctx, "GET", "reseller/proxies", v, &out); err != nil {
@@ -524,7 +527,9 @@ type ResellerWebhookDelivery struct {
 // Deliveries lists webhook deliveries.
 func (s *ResellerWebhookService) Deliveries(ctx context.Context, p *ResellerListParams) (*Page[ResellerWebhookDelivery], error) {
 	v := url.Values{}
-	p.set(v)
+	if p != nil {
+		setPagination(v, p.Page, p.PerPage)
+	}
 	var out Page[ResellerWebhookDelivery]
 	if err := s.client.doRequestWithParams(ctx, "GET", "reseller/webhook/deliveries", v, &out); err != nil {
 		return nil, err
