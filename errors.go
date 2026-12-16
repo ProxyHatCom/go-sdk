@@ -14,8 +14,7 @@ import (
 
 // Error represents an API error response.
 //
-// Code is the machine-readable business error code returned by POST /payments
-// ({"success":false,"code":"ISP_DISCONTINUED","message":"..."}), empty otherwise.
+// Code is the machine-readable business error code, if present.
 // Requires2FA is true on a 403 that asks for a two-factor code: repeat the call
 // with the twofa_code field set.
 type Error struct {
@@ -99,6 +98,15 @@ func IsNotFoundError(err error) bool {
 	var e *Error
 	if errors.As(err, &e) {
 		return e.StatusCode == http.StatusNotFound
+	}
+	return false
+}
+
+// IsGoneError returns true if the error is a 410 Gone (revoked or expired connection).
+func IsGoneError(err error) bool {
+	var e *Error
+	if errors.As(err, &e) {
+		return e.StatusCode == http.StatusGone
 	}
 	return false
 }

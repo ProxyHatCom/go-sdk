@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+### Added
+
+- `Connections` (List, Get, Revoke) and `ProxyDescriptors.Create` support for saved connection IDs and expiry times
+- `ProxyTests` (Create, Get) with descriptor parameters or a saved connection ID, optional idempotency key and traffic budget
+- `IsGoneError` for revoked or expired connections (HTTP 410)
+
 ## [0.2.0] - 2026-12-16
 
 This release makes the SDK match the real public API. Most 0.1.0 calls used paths and fields that do not exist on `api.proxyhat.com`; several signatures change, so this is a breaking release.
@@ -75,5 +83,6 @@ This release makes the SDK match the real public API. Most 0.1.0 calls used path
 - Structured error types with status code helpers
 - Zero external dependencies — stdlib `net/http` only
 
+[0.3.0]: https://github.com/ProxyHatCom/go-sdk/releases/tag/v0.3.0
 [0.2.0]: https://github.com/ProxyHatCom/go-sdk/releases/tag/v0.2.0
 [0.1.0]: https://github.com/ProxyHatCom/go-sdk/releases/tag/v0.1.0

@@ -31,9 +31,11 @@ type DescriptorSession struct {
 
 // CreateProxyDescriptorParams are the parameters of ProxyDescriptors.Create.
 type CreateProxyDescriptorParams struct {
-	SubUserUUID string `json:"sub_user_uuid"`
-	// Protocol is required: "http" or "socks5".
-	Protocol string              `json:"protocol"`
+	// ConnectionID replaces all other target fields except Protocol.
+	ConnectionID string `json:"connection_id,omitempty"`
+	SubUserUUID  string `json:"sub_user_uuid,omitempty"`
+	// Protocol is "http" or "socks5". With ConnectionID it defaults to "http".
+	Protocol string              `json:"protocol,omitempty"`
 	Location *DescriptorLocation `json:"location,omitempty"`
 	// ConnectionType is "residential" or "mobile".
 	ConnectionType string             `json:"connection_type,omitempty"`
@@ -58,15 +60,32 @@ type ProxyDescriptor struct {
 	HostSocks5          string `json:"host_socks5"`
 	HostHTTP            string `json:"host_http"`
 	TTLEffectiveSeconds *int   `json:"ttl_effective_seconds"`
+	ConnectionID        string `json:"connection_id"`
+	ConnectionExpiresAt string `json:"connection_expires_at"`
+}
+
+func (p *CreateProxyDescriptorParams) validate() error {
+	if p == nil || (p.ConnectionID == "" && p.SubUserUUID == "") {
+		return errors.New("proxyhat: SubUserUUID or ConnectionID is required")
+	}
+	if p.ConnectionID != "" {
+		if p.SubUserUUID != "" || p.Location != nil || p.ConnectionType != "" || p.IPv4Only != nil || p.Session != nil || p.Filter != "" {
+			return errors.New("proxyhat: only Protocol may accompany ConnectionID")
+		}
+		if p.Protocol == "" {
+			return nil
+		}
+	}
+	if p.Protocol != ProtocolHTTP && p.Protocol != ProtocolSOCKS5 {
+		return fmt.Errorf("proxyhat: Protocol must be %q or %q", ProtocolHTTP, ProtocolSOCKS5)
+	}
+	return nil
 }
 
 // Create asks the API to build a proxy descriptor for a sub-user.
 func (s *ProxyDescriptorsService) Create(ctx context.Context, params *CreateProxyDescriptorParams) (*ProxyDescriptor, error) {
-	if params == nil || params.SubUserUUID == "" {
-		return nil, errors.New("proxyhat: SubUserUUID is required")
-	}
-	if params.Protocol != ProtocolHTTP && params.Protocol != ProtocolSOCKS5 {
-		return nil, fmt.Errorf("proxyhat: Protocol is required: %q or %q", ProtocolHTTP, ProtocolSOCKS5)
+	if err := params.validate(); err != nil {
+		return nil, err
 	}
 	var result ProxyDescriptor
 	if err := s.client.doRequest(ctx, "POST", "proxy-descriptors", params, &result); err != nil {

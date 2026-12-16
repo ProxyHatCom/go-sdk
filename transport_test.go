@@ -34,7 +34,7 @@ func TestHeadersAndUserAgent(t *testing.T) {
 	if _, err := c.SubUsers.List(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if Version != "0.2.0" {
+	if Version != "0.3.0" {
 		t.Fatalf("version %s", Version)
 	}
 }
