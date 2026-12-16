@@ -37,14 +37,19 @@ func (s *ProxyPresetsService) Create(ctx context.Context, params CreateProxyPres
 	return &result, nil
 }
 
-// Get returns a proxy preset by ID.
+// Get returns a proxy preset by ID. The API has no show route, so this lists
+// and filters client-side; it returns a 404 *Error when the ID is unknown.
 func (s *ProxyPresetsService) Get(ctx context.Context, id string) (*ProxyPreset, error) {
-	var result ProxyPreset
-	err := s.client.doRequest(ctx, "GET", "proxy-presets/"+id, nil, &result)
+	items, err := s.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return &result, nil
+	for i := range items {
+		if items[i].ID == id {
+			return &items[i], nil
+		}
+	}
+	return nil, &Error{Message: "proxy preset not found", StatusCode: 404}
 }
 
 // Update modifies a proxy preset.

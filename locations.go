@@ -12,11 +12,15 @@ type LocationsService struct {
 }
 
 // LocationParams are common query parameters for location endpoints.
+//
+// Limit must be 1..500 (the API rejects larger values with 422).
 type LocationParams struct {
 	Limit          *int
 	Offset         *int
 	Name           *string
+	Code           *string
 	ConnectionType *string
+	Availability   *string
 }
 
 func (p *LocationParams) values() url.Values {
@@ -33,8 +37,14 @@ func (p *LocationParams) values() url.Values {
 	if p.Name != nil {
 		v.Set("name", *p.Name)
 	}
+	if p.Code != nil {
+		v.Set("code", *p.Code)
+	}
 	if p.ConnectionType != nil {
 		v.Set("connection_type", *p.ConnectionType)
+	}
+	if p.Availability != nil {
+		v.Set("availability", *p.Availability)
 	}
 	return v
 }

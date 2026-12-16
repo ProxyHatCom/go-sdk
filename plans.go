@@ -47,6 +47,17 @@ func (s *PlansService) GetSubscription(ctx context.Context, name string) (*Subsc
 	return &result, nil
 }
 
+// GetISP returns an ISP plan by id. ISP sales are discontinued: the API
+// answers 403/404/discontinued errors for most accounts.
+func (s *PlansService) GetISP(ctx context.Context, id string) (ISPPlan, error) {
+	var result ISPPlan
+	err := s.client.doRequestWhole(ctx, "GET", "plans/isp/"+id, nil, &result)
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
 // PricingRegular returns regular plan pricing.
 func (s *PlansService) PricingRegular(ctx context.Context) ([]any, error) {
 	var result []any
