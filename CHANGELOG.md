@@ -5,17 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
-
-### Added
-
-- `Page` for the reseller ledger, top-ups, orders, proxies and webhook deliveries
-
-### Fixed
-
-- Clearing a sub-user group preserves the exact integer traffic limit in the same update
-- Retries honour `Retry-After` on retryable responses even when the body is truncated
-- The reseller purchase example requires a reusable `ORDER_KEY` to prevent duplicate purchases after a lost response
+## [Unreleased]
 
 ## [0.2.0] - 2026-12-16
 
@@ -32,6 +22,7 @@ This release makes the SDK match the real public API. Most 0.1.0 calls used path
 - `User-Agent: proxyhat-go/<version>` from a single `Version` constant
 - Contract test against `testdata/api-routes.json`, `examples/`, `AGENTS.md`
 - `SubUsers.Get` and `Locations` `Code`/`Availability` params
+- `Page` for the reseller ledger, top-ups, orders, proxies and webhook deliveries
 
 ### Changed
 
@@ -59,6 +50,9 @@ This release makes the SDK match the real public API. Most 0.1.0 calls used path
 - Sticky session TTLs drop leftover seconds when they include hours
 - Wrong paths and fields on sub-users, analytics, payments, plans, profile
 - `SubUserGroups.Get` and `ProxyPresets.Get` called routes that do not exist; they now list and filter
+- Clearing a sub-user group preserves the exact integer traffic limit in the same update
+- Retries honour `Retry-After` on retryable responses even when the body is truncated
+- The reseller purchase example requires a reusable `ORDER_KEY` to prevent duplicate purchases after a lost response
 
 ## [0.1.0] - 2026-02-14
 
