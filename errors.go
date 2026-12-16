@@ -180,7 +180,19 @@ func checkResponse(resp *http.Response, body []byte) error {
 
 // parseRetryAfter reads a Retry-After header (seconds or an HTTP date).
 // It returns 0 when the header is absent or unreadable.
+// maxRetryAfter caps a server-provided Retry-After so a hostile or buggy value
+// cannot stall the client for hours.
+const maxRetryAfter = 60 * time.Second
+
 func parseRetryAfter(v string) time.Duration {
+	d := parseRetryAfterRaw(v)
+	if d > maxRetryAfter {
+		return maxRetryAfter
+	}
+	return d
+}
+
+func parseRetryAfterRaw(v string) time.Duration {
 	v = strings.TrimSpace(v)
 	if v == "" {
 		return 0

@@ -211,8 +211,10 @@ func (c *Client) do(ctx context.Context, r request) (*http.Response, []byte, err
 
 		if attempt < c.maxRetries {
 			switch {
-			case resp.StatusCode == http.StatusTooManyRequests:
-				// 429 means the request was rejected before running: safe for any method.
+			case resp.StatusCode == http.StatusTooManyRequests && !hasOneTimeCode(payload):
+				// 429 means the request was rejected before running: safe for any method,
+				// except a request carrying a one-time twofa_code (a retry would
+				// replay a spent TOTP).
 				wait := parseRetryAfter(resp.Header.Get("Retry-After"))
 				if wait == 0 {
 					wait = backoff(attempt)
@@ -329,4 +331,10 @@ type Page[T any] struct {
 	LastPage    int `json:"last_page"`
 	PerPage     int `json:"per_page"`
 	Total       int `json:"total"`
+}
+
+// hasOneTimeCode reports whether a request body carries a TOTP code, which is
+// spent on first use and so must never be replayed by a retry.
+func hasOneTimeCode(payload []byte) bool {
+	return bytes.Contains(payload, []byte(`"twofa_code"`)) || bytes.Contains(payload, []byte(`"two_factor_code"`))
 }

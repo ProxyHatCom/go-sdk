@@ -69,8 +69,8 @@ type ResellerAccount struct {
 	Status                 string  `json:"status"`
 	APIEnabled             bool    `json:"api_enabled"`
 	DiscountPct            float64 `json:"discount_pct"`
-	BalanceUSD             string  `json:"balance_usd"`
-	LowBalanceThresholdUSD string  `json:"low_balance_threshold_usd"`
+	BalanceUSD             float64 `json:"balance_usd"`
+	LowBalanceThresholdUSD float64 `json:"low_balance_threshold_usd"`
 	WebhookURL             *string `json:"webhook_url"`
 	WebhookConfigured      bool    `json:"webhook_configured"`
 }
@@ -104,10 +104,10 @@ type ResellerLedgerParams struct {
 
 // ResellerLedgerEntry is one balance movement.
 type ResellerLedgerEntry struct {
-	ID              string `json:"id"`
-	Type            string `json:"type"`
-	AmountUSD       string `json:"amount_usd"`
-	BalanceAfterUSD string `json:"balance_after_usd"`
+	ID              string  `json:"id"`
+	Type            string  `json:"type"`
+	AmountUSD       float64 `json:"amount_usd"`
+	BalanceAfterUSD float64 `json:"balance_after_usd"`
 	Reference       *struct {
 		Type string `json:"type"`
 		ID   string `json:"id"`
@@ -148,16 +148,16 @@ type ResellerPlan struct {
 	Days         int      `json:"days"`
 	TrafficLimit *int64   `json:"traffic_limit"`
 	Protocols    []string `json:"protocols"`
-	Price        string   `json:"price"`
-	CompareAt    *string  `json:"compare_at"`
+	Price        float64  `json:"price"`
+	CompareAt    *float64 `json:"compare_at"`
 	Currency     string   `json:"currency"`
 	Available    bool     `json:"available"`
 }
 
 // ResellerCatalogMeta is the meta of catalog responses.
 type ResellerCatalogMeta struct {
-	MaxBuyQty  int    `json:"max_buy_qty"`
-	BalanceUSD string `json:"balance_usd"`
+	MaxBuyQty  int     `json:"max_buy_qty"`
+	BalanceUSD float64 `json:"balance_usd"`
 }
 
 // List returns all plans visible to the reseller.
@@ -190,7 +190,7 @@ type ResellerTopupsService struct{ client *Client }
 type ResellerTopup struct {
 	ID              string  `json:"id"`
 	Status          string  `json:"status"`
-	AmountUSD       string  `json:"amount_usd"`
+	AmountUSD       float64 `json:"amount_usd"`
 	Gateway         *string `json:"gateway"`
 	InvoiceID       *string `json:"invoice_id"`
 	PayAddress      *string `json:"pay_address"`
@@ -280,10 +280,10 @@ type ResellerOrder struct {
 		Days        int    `json:"days"`
 	} `json:"plan"`
 	Quantity        int             `json:"quantity"`
-	UnitPriceUSD    string          `json:"unit_price_usd"`
-	TotalUSD        string          `json:"total_usd"`
+	UnitPriceUSD    float64         `json:"unit_price_usd"`
+	TotalUSD        float64         `json:"total_usd"`
 	ExternalRef     *string         `json:"external_ref"`
-	BalanceAfterUSD *string         `json:"balance_after_usd"`
+	BalanceAfterUSD *float64        `json:"balance_after_usd"`
 	ETAHours        *int            `json:"eta_hours"`
 	Error           *string         `json:"error"`
 	Proxies         []ResellerProxy `json:"proxies"`
@@ -320,15 +320,17 @@ type CreateResellerOrderParams struct {
 	IdempotencyKey string `json:"-"`
 }
 
-// Create buys proxies. The SDK never retries this POST on 5xx, so after a
-// network error re-send with the same IdempotencyKey. Errors carry Code
+// Create buys proxies. The SDK never retries this POST on 5xx. A generated
+// IdempotencyKey is written back into p, so after a network error call Create
+// again with the same p: the server then returns the original order instead of
+// buying twice. Errors carry Code
 // insufficient_balance, out_of_stock, isp_discontinued,
 // ISP_PURCHASE_BLOCKED or idempotency_conflict.
 func (s *ResellerOrdersService) Create(ctx context.Context, p *CreateResellerOrderParams) (*ResellerOrder, error) {
-	key := p.IdempotencyKey
-	if key == "" {
-		key = randomSessionID() + randomSessionID()
+	if p.IdempotencyKey == "" {
+		p.IdempotencyKey = randomSessionID() + randomSessionID()
 	}
+	key := p.IdempotencyKey
 	var env struct {
 		Payload ResellerOrder `json:"payload"`
 	}
@@ -440,18 +442,29 @@ func (s *ResellerProxiesService) Update(ctx context.Context, id string, p *Updat
 	return &out, nil
 }
 
-// Renew renews a proxy and returns the renewal order. idempotencyKey is
-// required by the API; a random one is generated when empty.
-func (s *ResellerProxiesService) Renew(ctx context.Context, id string, idempotencyKey string) (*ResellerOrder, error) {
-	if idempotencyKey == "" {
-		idempotencyKey = randomSessionID() + randomSessionID()
+// RenewResellerProxyParams are the parameters of Proxies.Renew.
+type RenewResellerProxyParams struct {
+	// IdempotencyKey is required by the API; a random one is generated and
+	// written back here when empty. After a network error call Renew again
+	// with the same params so the renewal is not charged twice.
+	IdempotencyKey string
+}
+
+// Renew renews a proxy and returns the renewal order. p may be nil, but then
+// the generated key is lost and a retry after a network error is not safe.
+func (s *ResellerProxiesService) Renew(ctx context.Context, id string, p *RenewResellerProxyParams) (*ResellerOrder, error) {
+	if p == nil {
+		p = &RenewResellerProxyParams{}
+	}
+	if p.IdempotencyKey == "" {
+		p.IdempotencyKey = randomSessionID() + randomSessionID()
 	}
 	var env struct {
 		Payload ResellerOrder `json:"payload"`
 	}
 	err := s.client.doEnvelope(ctx, request{
 		method: "POST", path: "reseller/proxies/" + url.PathEscape(id) + "/renew",
-		headers: map[string]string{"Idempotency-Key": idempotencyKey},
+		headers: map[string]string{"Idempotency-Key": p.IdempotencyKey},
 	}, &env)
 	if err != nil {
 		return nil, err

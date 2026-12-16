@@ -1,6 +1,10 @@
 package proxyhat
 
-import "context"
+import (
+	"context"
+	"errors"
+	"fmt"
+)
 
 // ProxyDescriptorsService builds ready-to-use proxy credentials on the server.
 type ProxyDescriptorsService struct {
@@ -28,8 +32,8 @@ type DescriptorSession struct {
 // CreateProxyDescriptorParams are the parameters of ProxyDescriptors.Create.
 type CreateProxyDescriptorParams struct {
 	SubUserUUID string `json:"sub_user_uuid"`
-	// Protocol is "http" or "socks5".
-	Protocol string              `json:"protocol,omitempty"`
+	// Protocol is required: "http" or "socks5".
+	Protocol string              `json:"protocol"`
 	Location *DescriptorLocation `json:"location,omitempty"`
 	// ConnectionType is "residential" or "mobile".
 	ConnectionType string             `json:"connection_type,omitempty"`
@@ -58,6 +62,12 @@ type ProxyDescriptor struct {
 
 // Create asks the API to build a proxy descriptor for a sub-user.
 func (s *ProxyDescriptorsService) Create(ctx context.Context, params *CreateProxyDescriptorParams) (*ProxyDescriptor, error) {
+	if params == nil || params.SubUserUUID == "" {
+		return nil, errors.New("proxyhat: SubUserUUID is required")
+	}
+	if params.Protocol != ProtocolHTTP && params.Protocol != ProtocolSOCKS5 {
+		return nil, fmt.Errorf("proxyhat: Protocol is required: %q or %q", ProtocolHTTP, ProtocolSOCKS5)
+	}
 	var result ProxyDescriptor
 	if err := s.client.doRequest(ctx, "POST", "proxy-descriptors", params, &result); err != nil {
 		return nil, err

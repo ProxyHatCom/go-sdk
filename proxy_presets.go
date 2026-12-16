@@ -1,6 +1,9 @@
 package proxyhat
 
-import "context"
+import (
+	"context"
+	"net/url"
+)
 
 // ProxyPresetsService handles proxy preset endpoints.
 type ProxyPresetsService struct {
@@ -55,7 +58,7 @@ func (s *ProxyPresetsService) Get(ctx context.Context, id string) (*ProxyPreset,
 // Update modifies a proxy preset.
 func (s *ProxyPresetsService) Update(ctx context.Context, id string, params UpdateProxyPresetParams) (*ProxyPreset, error) {
 	var result ProxyPreset
-	err := s.client.doRequest(ctx, "PUT", "proxy-presets/"+id, params, &result)
+	err := s.client.doRequest(ctx, "PUT", "proxy-presets/"+url.PathEscape(id), params, &result)
 	if err != nil {
 		return nil, err
 	}
@@ -64,5 +67,5 @@ func (s *ProxyPresetsService) Update(ctx context.Context, id string, params Upda
 
 // Delete removes a proxy preset.
 func (s *ProxyPresetsService) Delete(ctx context.Context, id string) error {
-	return s.client.doRequest(ctx, "DELETE", "proxy-presets/"+id, nil, nil)
+	return s.client.doRequest(ctx, "DELETE", "proxy-presets/"+url.PathEscape(id), nil, nil)
 }

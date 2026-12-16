@@ -77,17 +77,18 @@ func (s *PaymentsService) Create(ctx context.Context, params CreatePaymentParams
 // Get returns a payment by ID.
 func (s *PaymentsService) Get(ctx context.Context, id string) (*PaymentDetails, error) {
 	var result PaymentDetails
-	err := s.client.doRequest(ctx, "GET", "payments/"+id, nil, &result)
+	err := s.client.doRequest(ctx, "GET", "payments/"+url.PathEscape(id), nil, &result)
 	if err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
-// Check returns the status of a payment and, once paid, the traffic granted.
+// Check returns the status of a payment and, once paid, the current account
+// traffic balance (not the amount this payment credited).
 func (s *PaymentsService) Check(ctx context.Context, id string) (*PaymentStatus, error) {
 	var result PaymentStatus
-	err := s.client.doRequest(ctx, "GET", "payments/"+id+"/check", nil, &result)
+	err := s.client.doRequest(ctx, "GET", "payments/"+url.PathEscape(id)+"/check", nil, &result)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +102,7 @@ func (s *PaymentsService) Invoice(ctx context.Context, id string, format string)
 	}
 	params := url.Values{}
 	params.Set("format", format)
-	return s.client.doRequestRaw(ctx, "GET", "payments/"+id+"/invoice", params)
+	return s.client.doRequestRaw(ctx, "GET", "payments/"+url.PathEscape(id)+"/invoice", params)
 }
 
 // Cryptocurrencies returns the list of supported cryptocurrencies.

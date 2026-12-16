@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 )
 
@@ -69,6 +70,13 @@ type ConnectionOptions struct {
 	Filter string
 }
 
+var (
+	// Same rules as the server (ProxyDescriptorController): a location code
+	// must not contain whitespace or '-', which would split the username.
+	locationCode     = regexp.MustCompile(`^[^\s-]+$`)
+	sessionIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8,32}$`)
+)
+
 // ErrCityWithoutRegion is returned when City is set without Region.
 var ErrCityWithoutRegion = errors.New("proxyhat: city requires region")
 
@@ -112,6 +120,16 @@ func ConnectionUsername(o ConnectionOptions) (string, error) {
 	if o.City != "" && o.Region == "" {
 		return "", ErrCityWithoutRegion
 	}
+	for _, f := range []struct{ name, v string }{
+		{"country", o.Country}, {"region", o.Region}, {"city", o.City}, {"isp", o.ISP},
+	} {
+		if f.v != "" && !locationCode.MatchString(f.v) {
+			return "", fmt.Errorf("proxyhat: invalid %s code %q: must be non-empty without whitespace or '-'", f.name, f.v)
+		}
+	}
+	if o.SessionID != "" && !sessionIDPattern.MatchString(o.SessionID) {
+		return "", fmt.Errorf("proxyhat: invalid session id %q: must be 8-32 hex characters", o.SessionID)
+	}
 	country := strings.ToLower(o.Country)
 	if country == "" {
 		country = "any"
@@ -135,7 +153,7 @@ func ConnectionUsername(o ConnectionOptions) (string, error) {
 	switch o.Session {
 	case "", SessionRotating:
 	case SessionSticky, SessionNoRotate:
-		sid := o.SessionID
+		sid := strings.ToLower(o.SessionID)
 		if sid == "" {
 			sid = randomSessionID()
 		}

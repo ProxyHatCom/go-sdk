@@ -1,6 +1,10 @@
 package proxyhat
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+	"net/url"
+)
 
 // SubUsersService handles sub-user endpoints.
 type SubUsersService struct {
@@ -29,7 +33,10 @@ type UpdateSubUserParams struct {
 	Name           *string `json:"name,omitempty"`
 	Notes          *string `json:"notes,omitempty"`
 	SubUserGroupID *string `json:"sub_user_group_id,omitempty"`
-	TwofaCode      *string `json:"twofa_code,omitempty"`
+	// ClearSubUserGroup removes the sub-user from its group (sends
+	// sub_user_group_id: null). It wins over SubUserGroupID.
+	ClearSubUserGroup bool    `json:"-"`
+	TwofaCode         *string `json:"twofa_code,omitempty"`
 }
 
 type updateSubUserBody struct {
@@ -60,7 +67,7 @@ func (s *SubUsersService) Create(ctx context.Context, params CreateSubUserParams
 // Get returns a sub-user by uuid.
 func (s *SubUsersService) Get(ctx context.Context, id string) (*SubUser, error) {
 	var result SubUser
-	err := s.client.doRequest(ctx, "GET", "sub-users/"+id, nil, &result)
+	err := s.client.doRequest(ctx, "GET", "sub-users/"+url.PathEscape(id), nil, &result)
 	if err != nil {
 		return nil, err
 	}
@@ -70,8 +77,20 @@ func (s *SubUsersService) Get(ctx context.Context, id string) (*SubUser, error) 
 // Update modifies a sub-user.
 func (s *SubUsersService) Update(ctx context.Context, id string, params UpdateSubUserParams) (*SubUser, error) {
 	var result SubUser
-	body := updateSubUserBody{UUID: id, UpdateSubUserParams: params}
-	err := s.client.doRequest(ctx, "PUT", "sub-users/"+id, body, &result)
+	var body any = updateSubUserBody{UUID: id, UpdateSubUserParams: params}
+	if params.ClearSubUserGroup {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return nil, err
+		}
+		m := map[string]any{}
+		if err := json.Unmarshal(raw, &m); err != nil {
+			return nil, err
+		}
+		m["sub_user_group_id"] = nil
+		body = m
+	}
+	err := s.client.doRequest(ctx, "PUT", "sub-users/"+url.PathEscape(id), body, &result)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +104,7 @@ func (s *SubUsersService) Delete(ctx context.Context, id string, twofaCode *stri
 	if twofaCode != nil {
 		body["twofa_code"] = *twofaCode
 	}
-	return s.client.doRequest(ctx, "DELETE", "sub-users/"+id, body, nil)
+	return s.client.doRequest(ctx, "DELETE", "sub-users/"+url.PathEscape(id), body, nil)
 }
 
 // ResetUsage resets traffic usage for the given sub-user uuids and returns
