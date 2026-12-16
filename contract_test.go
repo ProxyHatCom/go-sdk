@@ -109,6 +109,13 @@ func TestContractEverySDKCallMatchesARoute(t *testing.T) {
 
 	c.ProxyDescriptors.Create(ctx, &CreateProxyDescriptorParams{SubUserUUID: "u1", Protocol: ProtocolHTTP})
 
+	c.Connections.List(ctx, nil)
+	c.Connections.Get(ctx, "c1")
+	c.Connections.Revoke(ctx, "c1")
+
+	c.ProxyTests.Create(ctx, &CreateProxyTestParams{CreateProxyDescriptorParams: CreateProxyDescriptorParams{ConnectionID: "c1"}})
+	c.ProxyTests.Get(ctx, "t1")
+
 	c.Profile.GetPreferences(ctx)
 	c.Profile.UpdatePreferences(ctx, map[string]any{})
 	c.Profile.ListAPIKeys(ctx)

@@ -262,3 +262,128 @@ func TestResellerPagination(t *testing.T) {
 		}
 	}
 }
+
+func TestDescriptorFromConnection(t *testing.T) {
+	_, _, b, _ := capture(t, `{"success":true,"payload":{"connection_id":"c1","connection_expires_at":"2027-01-15T00:00:00Z"}}`, func(c *Client) {
+		d, err := c.ProxyDescriptors.Create(context.Background(), &CreateProxyDescriptorParams{ConnectionID: "c1"})
+		if err != nil || d.ConnectionID != "c1" || d.ConnectionExpiresAt != "2027-01-15T00:00:00Z" {
+			t.Fatalf("%+v %v", d, err)
+		}
+	})
+	if len(b) != 1 || b["connection_id"] != "c1" {
+		t.Fatalf("%v", b)
+	}
+}
+
+func TestConnections(t *testing.T) {
+	ctx := context.Background()
+	m, p, _, q := capture(t, `{"success":true,"payload":[{"connection_id":"c1","params":{"location":[],"filter":"none"},"extra":1}]}`, func(c *Client) {
+		rows, err := c.Connections.List(ctx, String("all"))
+		if err != nil || len(rows) != 1 || rows[0].ConnectionID != "c1" || rows[0].Params["filter"] != "none" {
+			t.Fatalf("%+v %v", rows, err)
+		}
+	})
+	if m != "GET" || p != "/connections" || q != "status=all" {
+		t.Fatalf("%s %s %s", m, p, q)
+	}
+
+	m, p, _, _ = capture(t, `{"success":true,"payload":{"connection_id":"c1","status":"active","revoked_at":null}}`, func(c *Client) {
+		row, err := c.Connections.Get(ctx, "c1")
+		if err != nil || row.Status != "active" || row.RevokedAt != nil {
+			t.Fatalf("%+v %v", row, err)
+		}
+	})
+	if m != "GET" || p != "/connections/c1" {
+		t.Fatalf("%s %s", m, p)
+	}
+
+	m, p, _, _ = capture(t, `{"success":true,"payload":{"connection_id":"c1","status":"revoked","revoked_at":"2026-12-16T00:00:00Z"}}`, func(c *Client) {
+		row, err := c.Connections.Revoke(ctx, "c1")
+		if err != nil || row.Status != "revoked" || row.RevokedAt == nil {
+			t.Fatalf("%+v %v", row, err)
+		}
+	})
+	if m != "DELETE" || p != "/connections/c1" {
+		t.Fatalf("%s %s", m, p)
+	}
+}
+
+func TestProxyTestFromConnection(t *testing.T) {
+	reply := `{"success":true,"payload":{"operation_id":"t1","status":"succeeded","cached":true,"age_seconds":5,
+		"target":{"port":1080,"location":{"country":"us"}},"observed":{"ip":"192.0.2.1","extra":true},
+		"session":{"mode":"sticky","ttl_effective_seconds":600},"timing":{"attempts":1,"latency_ms":123},
+		"usage":{"estimated_bytes":2048,"billable_bytes":null},"error":null,"extra":{}}}`
+	m, p, b, _ := capture(t, reply, func(c *Client) {
+		op, err := c.ProxyTests.Create(context.Background(), &CreateProxyTestParams{
+			CreateProxyDescriptorParams: CreateProxyDescriptorParams{ConnectionID: "c1", Protocol: ProtocolSOCKS5},
+			Mode:                        "summary", IdempotencyKey: "key", Budget: &ProxyTestBudget{MaxAttempts: 2, MaxPayloadBytes: 4096},
+		})
+		if err != nil || op.OperationID != "t1" || !op.Cached || op.AgeSeconds == nil || *op.AgeSeconds != 5 {
+			t.Fatalf("%+v %v", op, err)
+		}
+		if op.Target.Location.Country != "us" || op.Observed.IP != "192.0.2.1" || *op.Session.TTLEffectiveSeconds != 600 ||
+			*op.Timing.LatencyMS != 123 || op.Usage.EstimatedBytes != 2048 || op.Usage.BillableBytes != nil || op.Error != nil {
+			t.Fatalf("%+v", op)
+		}
+	})
+	if m != "POST" || p != "/proxy-tests" || len(b) != 5 || b["connection_id"] != "c1" || b["protocol"] != "socks5" ||
+		b["mode"] != "summary" || b["idempotency_key"] != "key" {
+		t.Fatalf("%s %s %v", m, p, b)
+	}
+	budget := b["budget"].(map[string]any)
+	if budget["max_attempts"] != float64(2) || budget["max_payload_bytes"] != float64(4096) {
+		t.Fatalf("%v", budget)
+	}
+}
+
+func TestProxyTestFromDescriptor(t *testing.T) {
+	c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		var b map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&b); err != nil || len(b) != 3 || b["sub_user_uuid"] != "u1" || b["protocol"] != "http" || b["connection_type"] != "mobile" {
+			t.Errorf("%v %v", b, err)
+		}
+		w.WriteHeader(201)
+		w.Write([]byte(`{"success":true,"payload":{"operation_id":"t1","status":"failed","observed":null,"error":{"code":"auth_failed","http_status":407}}}`))
+	})
+	target := CreateProxyDescriptorParams{SubUserUUID: "u1", Protocol: ProtocolHTTP, ConnectionType: "mobile"}
+	op, err := c.ProxyTests.Create(context.Background(), &CreateProxyTestParams{CreateProxyDescriptorParams: target})
+	if err != nil || op.Status != "failed" || op.Observed != nil || op.Error == nil || op.Error.Code != "auth_failed" || *op.Error.HTTPStatus != 407 {
+		t.Fatalf("%+v %v", op, err)
+	}
+}
+
+func TestProxyTestGet(t *testing.T) {
+	m, p, _, _ := capture(t, `{"success":true,"payload":{"operation_id":"t1","status":"running","connection_id":null}}`, func(c *Client) {
+		op, err := c.ProxyTests.Get(context.Background(), "t1")
+		if err != nil || op.OperationID != "t1" || op.Status != "running" || op.ConnectionID != nil {
+			t.Fatalf("%+v %v", op, err)
+		}
+	})
+	if m != "GET" || p != "/proxy-tests/t1" {
+		t.Fatalf("%s %s", m, p)
+	}
+}
+
+func TestProxyTestErrors(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		code   string
+	}{
+		{409, "idempotency_conflict"},
+		{410, "connection_revoked"},
+		{410, "connection_expired"},
+	} {
+		c, _ := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(tc.status)
+			w.Write([]byte(`{"success":false,"payload":null,"code":"` + tc.code + `","description":"test error"}`))
+		})
+		_, err := c.ProxyTests.Create(context.Background(), &CreateProxyTestParams{
+			CreateProxyDescriptorParams: CreateProxyDescriptorParams{ConnectionID: "c1"},
+			IdempotencyKey:              "key",
+		})
+		var e *Error
+		if !asError(err, &e) || e.StatusCode != tc.status || ErrorCode(err) != tc.code || IsGoneError(err) != (tc.status == 410) {
+			t.Fatalf("%s: %v", tc.code, err)
+		}
+	}
+}
